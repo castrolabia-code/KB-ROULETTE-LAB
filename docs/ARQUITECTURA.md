@@ -26,18 +26,24 @@ android-app (Fase 2) ──► todos los core-*
 | core-math | `Rational`, `Money`, `CurrencySpec`, `ExactLinearSolver` |
 | core-roulette | `Pocket`, `WheelKind`, `RouletteRules`, `BetType`, `BetSpot`, `BetCatalog`, `BetLayout`, `SpinResolver`, `ExactAnalyzer`, `PrisonChain`, `WheelProbabilities`, `CompiledLayout` |
 | core-statistics | `RunningStats`, `Inference` (Wilson, χ², percentiles), `SpecialFunctions` |
-| core-simulation | `RandomSource`, `SplitMix64`, `Xoshiro256StarStar`, `PocketSampler`, `EngineVersion` |
-| core-strategies | `ChipDistribution`, `DistributionCatalog`, `LibraryCategory`. En Fase 3: progresiones (máquinas de estado declarativas) y reglas de sesión |
+| core-simulation | `RandomSource`, `SplitMix64`, `Xoshiro256StarStar`, `PocketSampler`, `EngineVersion`, `SessionRunner` (sesión A+B+C sobre una fuente de tiradas fija o aleatoria) |
+| core-strategies | `ChipDistribution`, `DistributionCatalog`, `ProgressionProgram`/`ProgressionEngine` (progresiones declarativas), `SessionRules`, `StopReason`, `StrategyDefinition`, `StrategyLibrary` (50 entradas), `StrategyCards` |
 | core-data | Modelos de experimento, `StorageMode`, estimación de espacio. Interfaces de repositorio en Fase 7 |
-| core-import-export | Importación/exportación de secuencias. En Fase 7: CSV, JSON de estrategias, informes |
+| core-import-export | Secuencias, `LayoutCodec`, `Json` (analizador estricto propio), `StrategyCodec` (`kbrl-strategy` v1). En Fase 7: CSV, informes |
 
-## Estrategias (diseño para Fase 3)
+## Estrategias (implementado en Fase 3)
 
 Cada estrategia = **A** distribución de fichas (`ChipDistribution`, en unidades base) + **B** progresión monetaria
 (máquina de estados declarativa: incrementar, multiplicar, avanzar/retroceder en secuencia, reiniciar, cambiar de
 distribución, condiciones sobre resultados previos, límites) + **C** reglas de sesión (capital, objetivo, límite
 de pérdida, límites de mesa, duración). Las estrategias son datos validados, serializables a JSON; nunca código
 ejecutable. La progresión recibe solo resultados ya liquidados: no tiene acceso a tiradas futuras.
+
+Flujo de una ronda en `SessionRunner`: (1) comprobar fin manual, rondas, tiradas y ruina; (2) `ProgressionEngine.decide`
+calcula el multiplicador exacto y el importe redondeado; (3) se aplican límites de mesa y de capital según las
+políticas; (4) recién entonces se pide la tirada a la fuente; (5) si hay fichas en prisión se gira sin apuestas
+nuevas hasta resolverlas; (6) el neto de la ronda actualiza el estado (`ProgressionEngine.update`); (7) objetivo y
+límite de pérdida.
 
 ## Android (Fase 2 en adelante)
 

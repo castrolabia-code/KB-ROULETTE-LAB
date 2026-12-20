@@ -6,14 +6,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import com.castrolabs.kbrl.app.editor.EditorViewModel
+import com.castrolabs.kbrl.app.strategies.StrategiesViewModel
 
 class MainActivity : ComponentActivity() {
     private val editorViewModel: EditorViewModel by viewModels()
+    private val strategiesViewModel: StrategiesViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val version = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
-        setContent { KbrlApp(editorViewModel, version) }
+        setContent { KbrlApp(editorViewModel, strategiesViewModel, version) }
     }
 }

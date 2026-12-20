@@ -1,6 +1,6 @@
 # Documento de seguimiento — KB ROULETTE LAB
 
-Última actualización: 2026-12-20 (Fase 2) · App 0.2.0 · Versión del motor: `1.0.0` · Generador: `xoshiro256**-1.0/splitmix64-seed/lemire-bounded/v1`
+Última actualización: 2026-12-20 (Fase 3) · App 0.3.0 · Versión del motor: `1.0.0` · Generador: `xoshiro256**-1.0/splitmix64-seed/lemire-bounded/v1`
 
 ## Estado por fase
 
@@ -8,8 +8,8 @@
 |---|---|---|
 | 1. Núcleo | Repositorio, arquitectura, motor de reglas, pruebas matemáticas | **Completada** |
 | 2. Paños | App Android (Compose), paño clásico y minimalista, geometría táctil, análisis por número | **Completada** (falta prueba en dispositivo físico) |
-| 3. Estrategias | Motor declarativo de progresiones, editor universal, biblioteca de 50 entradas | Siguiente. Ya hay distribuciones (15) y sectores (4 + vecinos), visibles en la Biblioteca |
-| 4. Simulación | Ruleta 2D, simulación masiva, sesiones con capital y límites | Iniciada: generador, muestreo, camino rápido precompilado |
+| 3. Estrategias | Motor declarativo de progresiones, editor universal, biblioteca de 50 entradas | **Completada**: motor de progresiones, reglas de sesión, ejecutor de sesiones, 50 entradas con ficha, editor A+B+C, JSON de estrategias |
+| 4. Simulación | Ruleta 2D, simulación masiva, sesiones con capital y límites | Siguiente. Ya hay generador, muestreo, camino rápido precompilado y `SessionRunner` (una sesión) |
 | 5. Estadísticas | Modos Básico y Avanzado, gráficos, comparador | Iniciada: Welford, Wilson, χ², percentiles |
 | 6. Investigación | Frecuencias, rachas, datos históricos, sesgos | Pendiente |
 | 7. Almacenamiento y exportaciones | Room, historial, CSV/JSON/PDF/PNG | Iniciada: importación de secuencias, formato `LayoutCodec` y guardado local provisional de distribuciones |
@@ -31,20 +31,19 @@
 | 9 | Apuestas superpuestas | ✅ | `ExactAnalyzerTest` |
 | 10 | Posiciones geométricas válidas | ✅ | `GeometryTest`, `TableGeometryTest` |
 | 11 | Estados de En Prison | ✅ | `EnPrisonTest` |
-| 12 | Reglas de todas las progresiones | ⏳ Fase 3 | — |
-| 13 | Límites de mesa | ⏳ Fase 4 | — |
-| 14 | Capital insuficiente | ⏳ Fase 4 | — |
+| 12 | Reglas de todas las progresiones | ✅ Secuencias controladas para cada familia (martingalas, aditivas, secuencias, Labouchère, Oscar's Grind, geométrica con redondeo, porcentual, recuperación, alternancia) | `SessionRunnerTest`, `StrategyLibraryTest` |
+| 13 | Límites de mesa | ✅ Detener, apostar el máximo, reiniciar; mínimo por posición | `SessionRunnerTest.tableLimits` |
+| 14 | Capital insuficiente | ✅ Ruina distinguida de capital insuficiente; importes fuera de rango sin desbordamiento | `SessionRunnerTest`, `SessionOverflowTest` |
 | 15 | Reproducibilidad de semillas | ✅ | `RandomTest` |
 | 16 | Consistencia Básico/Avanzado | ⏳ Fase 5 | — |
 | 17 | Igualdad paño clásico/minimalista | ✅ Por construcción: `TableGeometry` y `TableViewport` no reciben el estilo; toda posición se alcanza tocando su ficha | `TableGeometryTest`, capturas `TableScreenshotTest` |
 | 18 | Precisión monetaria | ✅ | `MoneyTest` |
-| 19 | Integridad de importaciones/exportaciones | 🟡 Parcial (secuencias de texto, distribuciones) | `SpinSequenceParserTest`, `LayoutCodecTest` |
+| 19 | Integridad de importaciones/exportaciones | 🟡 Parcial: secuencias, distribuciones y estrategias (las 50 ida y vuelta exactas; archivos malformados rechazados). Faltan CSV/PDF/PNG | `SpinSequenceParserTest`, `LayoutCodecTest`, `StrategyCodecTest` |
 | 20 | Recuperación de experimentos | ⏳ Fase 7 (instantánea del generador ya probada) | `RandomTest` |
-| 21 | Cancelación y pausa | ⏳ Fase 4 | — |
+| 21 | Cancelación y pausa | 🟡 Detención manual de una sesión probada; pausa y cancelación masiva en Fase 4 | `SessionRunnerTest` |
 
-Resultados de la última ejecución: **85 pruebas, 0 fallos** (`./gradlew check`, JDK 21): 78 del núcleo y 7 de
-interfaz Android (Robolectric: flujo real de la actividad —tocar el paño, deshacer, cargar desde la biblioteca— y
-capturas de ambos paños en horizontal, vertical, claro y oscuro).
+Resultados de la última ejecución: **112 pruebas, 0 fallos** (`./gradlew check` y pruebas de interfaz, JDK 21): 103 del
+núcleo y 9 de interfaz Android (Robolectric: paño, biblioteca, ficha con sesión de prueba, editor de estrategias, capturas).
 
 Valores exactos adicionales verificados:
 - En Prison "permanece retenida": −1/74. "Pierde con segundo cero": −19/1369. Por niveles con máximo 2: −685/49987.
@@ -65,8 +64,8 @@ Fases 4 y 8; no se promete ninguna cifra para teléfonos hasta medirla.
 
 | Variante | Tamaño |
 |---|---|
-| APK de depuración | 11,5 MB |
-| APK de distribución (R8, sin firmar) | 1,4 MB |
+| APK de depuración | 11,8 MB |
+| APK de distribución (R8, sin firmar) | 1,6 MB |
 
 ## Pendientes y limitaciones conocidas
 
@@ -75,9 +74,12 @@ Fases 4 y 8; no se promete ninguna cifra para teléfonos hasta medirla.
 - Los nombres de apuestas y distribuciones provienen del núcleo en español; la traducción al inglés/portugués
   requerirá claves de traducción para esos textos (la interfaz ya usa `strings.xml`).
 - Guardado de distribuciones en SharedPreferences: provisional hasta Room (Fase 7).
-- El botón "Simular" del editor está deshabilitado hasta la Fase 4.
+- El botón "Simular" del editor está deshabilitado hasta la Fase 4. La ficha ofrece una sesión de prueba única, no simulación masiva.
+- Estrategias del usuario guardadas como archivos JSON privados (provisional hasta Room, Fase 7).
+- El `SessionRunner` usa `SpinResolver` (crea objetos por tirada): suficiente para sesiones individuales; la simulación masiva de la Fase 4 necesitará un camino rápido.
 
-- Bibliografía: ninguna fuente fue consultada todavía en esta fase (ver `BIBLIOGRAFIA.md`). Los pagos,
+- Bibliografía: las reglas de los sistemas se contrastaron solo con resúmenes de búsqueda de sitios mayormente comerciales;
+  los libros de referencia no se consultaron (ver `BIBLIOGRAFIA.md`). Los pagos,
   el orden de los cilindros y la composición de los sectores son conocimiento estándar y están verificados
   por pruebas de consistencia internas, pero falta contrastarlos con reglamentos oficiales.
 - La cadena de Markov de En Prison está limitada a 600 estados; configuraciones mayores deberán usar simulación

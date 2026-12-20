@@ -1,5 +1,22 @@
 # Registro de cambios
 
+## [0.3.0] — Fase 3: estrategias — 2026-12-20
+
+### Añadido
+- `core-strategies`: motor declarativo de progresiones (origen del importe: multiplicador, secuencia, línea
+  Labouchère, fracción del capital, recuperación; reglas condición→acciones; topes propios con política),
+  reglas de sesión (capital, unidad, paso, objetivo, límite de pérdida, tiradas, rondas, límites de mesa, políticas),
+  motivos de fin, definición de estrategia A+B+C, ficha calculada (VE exacto, secuencias ante pérdidas/aciertos,
+  capital necesario), descripción textual de programas.
+- Biblioteca de exactamente 50 entradas (15 distribuciones, 5 sectores, 30 sistemas) con origen, reglas,
+  comportamiento ante ganar/perder/empatar/retener, verificación y referencias.
+- `core-simulation`: `SessionRunner` con fuentes de tiradas fija y aleatoria, resolución de prisiones antes de la
+  siguiente apuesta, ruina / capital insuficiente / límite de mesa / objetivo / límite de pérdida / tiradas /
+  rondas / estrategia / secuencia agotada / detención manual.
+- `core-import-export`: JSON estricto propio y formato `kbrl-strategy` v1 (estrategia o colección).
+- App 0.3.0: biblioteca con búsqueda y filtros, ficha completa con sesión de prueba reproducible, editor universal
+  (distribuciones, diseñador de reglas, sesión) con validación en vivo, guardado local, importación y exportación.
+
 ## [0.2.0] — Fase 2: paños — 2026-12-20
 
 ### Añadido

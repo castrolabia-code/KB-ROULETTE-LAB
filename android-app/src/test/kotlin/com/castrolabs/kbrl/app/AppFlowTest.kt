@@ -12,6 +12,9 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -54,14 +57,48 @@ class AppFlowTest {
         compose.onNodeWithContentDescription("Paño de ruleta con 0 apuestas").assertExists()
     }
 
-    @Test
-    fun libraryLoadsADistributionIntoTheEditor() {
+    private fun openFromLibrary(query: String, title: String) {
         compose.onNodeWithText("Biblioteca").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput(query)
+        compose.onNodeWithText(title).performClick()
+    }
+
+    @Test
+    fun libraryHasFiftyEntriesAndLoadsADistributionIntoTheEditor() {
+        compose.onNodeWithText("Biblioteca").performClick()
+        compose.onNodeWithText("50 entradas").assertExists()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/library_phone.png")
-        compose.onAllNodesWithTextFirst("Cargar en el editor").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("35 plenos (1")
+        compose.onNodeWithText("35 plenos (1 al 35)").performClick()
+        compose.onNodeWithText("Ver en el paño").performClick()
         compose.onNodeWithContentDescription("Paño de ruleta con 35 apuestas").assertExists()
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/editor_35_straights.png")
+    }
+
+    @Test
+    fun strategyCardShowsExactMathAndRunsAReproducibleTrial() {
+        openFromLibrary("Martingala cl", "Martingala clásica")
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Secuencia monetaria ante pérdidas seguidas")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/strategy_card.png")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Ejecutar"))
+        compose.onNodeWithText("Ejecutar").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Rondas / tiradas")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Rondas / tiradas"))
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/strategy_trial.png")
+    }
+
+    @Test
+    fun universalEditorCreatesAndSavesAStrategy() {
+        compose.onNodeWithText("Biblioteca").performClick()
+        compose.onNodeWithText("+ Nueva").performClick()
+        compose.onNodeWithText("Estrategia válida").assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/strategy_editor.png")
+        compose.onNodeWithText("+ Añadir regla").performScrollTo().performClick()
+        compose.onNodeWithText("Regla 1").assertExists()
+        compose.onNodeWithText("Guardar").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Editar")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Nueva estrategia").assertExists()
     }
 }
 
