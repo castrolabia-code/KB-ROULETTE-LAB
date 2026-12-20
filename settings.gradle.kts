@@ -27,4 +27,4 @@ include(
     ":core-import-export",
 )
 
-// El módulo :android-app se incorpora en la Fase 2 (paños). Ver docs/SEGUIMIENTO.md.
+include(":android-app")

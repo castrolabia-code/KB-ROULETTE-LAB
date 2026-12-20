@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KB Roulette Lab</string>
+    <string name="brand_title">KB ROULETTE LAB</string>
+    <string name="brand_by">by Castro Labs</string>
+    <string name="disclaimer">Laboratorio matemático sin dinero real. Las simulaciones son modelos estadísticos: los resultados pasados no garantizan resultados futuros y ninguna progresión cambia la esperanza de una ruleta equilibrada.</string>
+    <string name="back">Volver</string>
+    <string name="cancel">Cancelar</string>
+    <string name="save">Guardar</string>
+    <string name="delete">Eliminar</string>
+    <string name="close">Cerrar</string>
+    <string name="phase_badge">Fase %1$d</string>
+    <string name="coming_in_phase">Este módulo se desarrolla en la Fase %1$d. Ver docs/SEGUIMIENTO.md.</string>
+
+    <!-- Módulos -->
+    <string name="module_library">Biblioteca</string>
+    <string name="module_library_desc">Distribuciones y sectores verificados</string>
+    <string name="module_editor">Editor de apuestas</string>
+    <string name="module_editor_desc">Paño interactivo con análisis exacto</string>
+    <string name="module_simulator">Simulador</string>
+    <string name="module_simulator_desc">Ruleta 2D, tiradas masivas y sesiones</string>
+    <string name="module_statistics">Estadísticas</string>
+    <string name="module_statistics_desc">Modos Básico y Avanzado</string>
+    <string name="module_comparator">Comparador</string>
+    <string name="module_comparator_desc">Hasta diez estrategias en paralelo</string>
+    <string name="module_lab">Laboratorio de investigación</string>
+    <string name="module_lab_desc">Frecuencias, rachas y sesgos</string>
+    <string name="module_history">Historial</string>
+    <string name="module_history_desc">Experimentos reproducibles</string>
+    <string name="module_settings">Configuración</string>
+    <string name="module_settings_desc">Tema, paño, moneda y reglas</string>
+
+    <!-- Editor -->
+    <string name="mode_place">Colocar</string>
+    <string name="mode_remove">Retirar</string>
+    <string name="mode_inspect">Analizar número</string>
+    <string name="tool_undo">Deshacer</string>
+    <string name="tool_redo">Rehacer</string>
+    <string name="tool_clear">Limpiar</string>
+    <string name="tool_repeat">Repetir</string>
+    <string name="tool_duplicate">Duplicar</string>
+    <string name="tool_save">Guardar</string>
+    <string name="tool_load">Cargar</string>
+    <string name="tool_simulate">Simular (Fase 4)</string>
+    <string name="tool_reset_zoom">Ajustar</string>
+    <string name="chip_value">Ficha</string>
+    <string name="empty_layout">Toque el paño para colocar fichas. Mantenga pulsada una ficha para cambiar su importe.</string>
+    <string name="edit_amount_title">Importe de %1$s</string>
+    <string name="edit_amount_label">Importe</string>
+    <string name="remove_bet">Retirar apuesta</string>
+    <string name="invalid_amount">Importe no válido para esta moneda</string>
+    <string name="save_layout_title">Guardar distribución</string>
+    <string name="layout_name">Nombre</string>
+    <string name="load_layout_title">Distribuciones guardadas</string>
+    <string name="no_saved_layouts">No hay distribuciones guardadas.</string>
+    <string name="saved_ok">Distribución guardada</string>
+    <string name="dropped_positions">%1$d posiciones no existen en esta ruleta y se retiraron</string>
+    <string name="rules">Reglas</string>
+
+    <!-- Análisis -->
+    <string name="analysis_title">Análisis exacto de la ronda</string>
+    <string name="total_staked">Total apostado</string>
+    <string name="covered_numbers">Números cubiertos</string>
+    <string name="hit_probability">Probabilidad de acertar</string>
+    <string name="p_profit">Probabilidad de beneficio</string>
+    <string name="p_loss">Probabilidad de pérdida</string>
+    <string name="p_push">Probabilidad de empate</string>
+    <string name="expected_value">Valor esperado</string>
+    <string name="expected_return">Retorno esperado por unidad</string>
+    <string name="std_dev">Desviación estándar</string>
+    <string name="max_profit">Beneficio máximo</string>
+    <string name="max_loss">Pérdida máxima</string>
+    <string name="deceptive_warning">Atención: gana con frecuencia, pero la esperanza matemática es negativa. Las pérdidas poco frecuentes compensan con creces las ganancias.</string>
+    <string name="unbalanced_note">Modelo de rueda no equilibrado (experimental).</string>
+    <string name="outcome_distribution">Distribución de resultados</string>
+    <string name="settlement_title">Si sale el %1$s</string>
+    <string name="winning_bets">Ganadoras</string>
+    <string name="losing_bets">Perdedoras</string>
+    <string name="half_returned_bets">Mitad devuelta (La Partage)</string>
+    <string name="held_bets">Retenidas (En Prison)</string>
+    <string name="immediate_net">Resultado inmediato</string>
+    <string name="expected_net_with_prison">Resultado esperado (fichas retenidas valoradas)</string>
+    <string name="none">Ninguna</string>
+    <string name="label_gain">Ganancia</string>
+    <string name="label_loss">Pérdida</string>
+    <string name="label_push">Empate</string>
+    <string name="computing">Calculando…</string>
+
+    <!-- Biblioteca -->
+    <string name="library_distributions">Distribuciones estudiadas</string>
+    <string name="library_sectors">Sectores del cilindro europeo</string>
+    <string name="library_load">Cargar en el editor</string>
+    <string name="library_equivalence">Con los importes por defecto, toda distribución que cubre n números equivale matemáticamente a n plenos: cambia la cantidad de fichas, no la ventaja.</string>
+    <string name="library_pending">Las martingalas y progresiones monetarias se incorporan en la Fase 3.</string>
+    <string name="units">%1$d unidades</string>
+    <string name="numbers_count">%1$d números</string>
+
+    <!-- Configuración -->
+    <string name="settings_theme">Tema</string>
+    <string name="theme_system">Automático</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="settings_table_style">Estilo de paño</string>
+    <string name="style_classic">Clásico</string>
+    <string name="style_minimal">Minimalista matemático</string>
+    <string name="settings_animations">Animaciones</string>
+    <string name="settings_animations_desc">Se usan en la ruleta 2D (Fase 4). Puede desactivarlas para análisis inmediato.</string>
+    <string name="settings_rules">Reglas por defecto</string>
+    <string name="settings_currency">Moneda</string>
+    <string name="settings_custom_currency">Moneda personalizada</string>
+    <string name="currency_symbol">Símbolo</string>
+    <string name="currency_decimals">Decimales (0–4)</string>
+    <string name="currency_denominations">Denominaciones de fichas (separadas por espacios)</string>
+    <string name="currency_apply">Aplicar moneda personalizada</string>
+    <string name="currency_note">Cambiar de moneda solo cambia la representación: no hay conversión por cotizaciones.</string>
+    <string name="about">Acerca de</string>
+    <string name="about_text">KB ROULETTE LAB %1$s · Motor %2$s · Generador %3$s</string>
+</resources>

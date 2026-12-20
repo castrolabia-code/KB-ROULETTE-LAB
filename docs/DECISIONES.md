@@ -18,6 +18,13 @@ se consultan con el propietario.
 | D-011 | Coordenadas abstractas del paño (cuadrícula 12×3, cero en x ∈ [−1, 0]) | Un solo modelo geométrico para ambos estilos de paño, orientaciones y tamaños de pantalla. |
 | D-012 | Importación estricta: solo "0", "00" y 1..36 sin ceros a la izquierda; errores registrados con línea y columna | Evita confundir 0 y 00 y no descarta datos en silencio. |
 | D-013 | `core-data` contiene modelos e interfaces puras; la implementación Room irá en la capa Android | Mantiene el núcleo sin Android; la versión de escritorio podrá usar Room KMP o SQLDelight. |
-| D-014 | El módulo `android-app` empieza en la Fase 2 | El contenedor de desarrollo no tiene Android SDK; la Fase 1 se limita al núcleo verificable. |
+| D-014 | El módulo `android-app` empieza en la Fase 2 | La Fase 1 se limitó al núcleo verificable. |
 | D-015 | Las fichas encarceladas simultáneamente se analizan de forma conjunta | Comparten las tiradas siguientes: sus resultados están correlacionados (p. ej. rojo y negro). |
 | D-016 | Las pruebas que comparan simulación con valores analíticos usan semilla fija y tolerancia de 5 errores estándar | Pruebas deterministas, con justificación estadística (≈ 5,7·10⁻⁷ de falso fallo para una implementación correcta). |
+| D-017 | Versiones: Kotlin 2.2.21, AGP 8.13.2, Compose BOM 2025.10.01, compileSdk/targetSdk 36, minSdk 26 | Versiones estables y compatibles con Gradle 8.14; se evitaron las más recientes (AGP 9) para no forzar Gradle 9 en esta fase. |
+| D-018 | Sin librerías de navegación ni de iconos ampliados; navegación por estado con `BackHandler` | Menos dependencias y APK más ligera; 9 pantallas no lo justifican. |
+| D-019 | Configuración y distribuciones guardadas en SharedPreferences (provisional) | Sin dependencias adicionales hasta la base de datos Room de la Fase 7; el formato `LayoutCodec v1` se conservará. |
+| D-020 | Detección de toques: intersecciones y bordes a menos de 0,22 celdas tienen prioridad; si no, pleno o recuadro exterior | Comportamiento de un paño real; el zoom permite precisión en pantallas pequeñas. |
+| D-021 | Orientación automática del paño: vertical en pantallas altas (cero arriba, 1-2-3 de izquierda a derecha), horizontal en apaisadas | Aprovecha la pantalla en teléfonos y tablets. |
+| D-022 | En las apuestas exteriores la ficha se dibuja desplazada dentro de su recuadro para no tapar la etiqueta; en el estilo minimalista las fichas son más pequeñas | Legibilidad. Es una función única (`TableViewport.chipPx`) para ambos estilos: la apuesta y el toque no cambian. |
+| D-023 | Pruebas de interfaz con Robolectric y capturas con Roborazzi (solo dependencias de prueba) | Permiten verificar la interfaz y ver los paños sin emulador; no se incluyen en la APK. |

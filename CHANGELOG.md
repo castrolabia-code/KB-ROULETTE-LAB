@@ -1,5 +1,22 @@
 # Registro de cambios
 
+## [0.2.0] — Fase 2: paños — 2026-12-20
+
+### Añadido
+- App Android (`android-app`): Kotlin, Jetpack Compose, Material 3, minSdk 26, sin permisos.
+- Pantalla principal con los 8 módulos; los no desarrollados indican su fase sin mostrar datos ficticios.
+- Editor de apuestas: paño clásico y minimalista matemático sobre la misma geometría; colocar, retirar y cambiar
+  importe de fichas (pulsación larga), zoom, desplazamiento, deshacer, rehacer, limpiar, repetir, duplicar,
+  guardar y cargar; números cubiertos resaltados; modo "Analizar número" con ganadoras, perdedoras, retenidas
+  y resultado; panel de análisis exacto (probabilidades, valor esperado, varianza, distribución de resultados,
+  aviso de estrategia engañosa); orientación vertical u horizontal automática y diseño adaptable a tablets.
+- Biblioteca: las 15 distribuciones estudiadas y los sectores con su análisis exacto, cargables en el editor.
+- Configuración: tema claro/oscuro/automático, estilo de paño, animaciones, reglas por defecto, moneda
+  (predefinidas y personalizada).
+- Núcleo: `TableGeometry` (zonas, transformaciones de pantalla, detección de toques), `LayoutEditor`
+  (historial acotado, migración entre ruedas), `LayoutCodec` (formato de guardado). Orden de casillas 0, 00, 1…36.
+- CI: pruebas de interfaz, APK de depuración como artefacto, capturas de la interfaz y APK de distribución sin firmar.
+
 ## [0.1.0] — Fase 1: núcleo — 2026-12-20
 
 ### Añadido

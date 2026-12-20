@@ -25,7 +25,10 @@ public value class Pocket(public val index: Int) : Comparable<Pocket> {
             else -> PocketColor.BLACK
         }
 
-    override fun compareTo(other: Pocket): Int = index.compareTo(other.index)
+    /** Orden del paño: 0, 00, 1, 2, …, 36. */
+    override fun compareTo(other: Pocket): Int = layoutRank.compareTo(other.layoutRank)
+
+    private val layoutRank: Int get() = when (index) { 0 -> 0; DOUBLE_ZERO_INDEX -> 1; else -> index + 1 }
     override fun toString(): String = label
 
     public companion object {
