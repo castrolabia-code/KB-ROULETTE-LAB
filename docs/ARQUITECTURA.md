@@ -26,7 +26,7 @@ android-app (Fase 2) ──► todos los core-*
 | core-math | `Rational`, `Money`, `CurrencySpec`, `ExactLinearSolver` |
 | core-roulette | `Pocket`, `WheelKind`, `RouletteRules`, `BetType`, `BetSpot`, `BetCatalog`, `BetLayout`, `SpinResolver`, `ExactAnalyzer`, `PrisonChain`, `WheelProbabilities`, `CompiledLayout` |
 | core-statistics | `RunningStats`, `Inference` (Wilson, χ², percentiles), `SpecialFunctions` |
-| core-simulation | `RandomSource`, `SplitMix64`, `Xoshiro256StarStar`, `PocketSampler`, `EngineVersion`, `SessionRunner` (sesión A+B+C sobre una fuente de tiradas fija o aleatoria) |
+| core-simulation | `RandomSource`, `SplitMix64`, `Xoshiro256StarStar`, `PocketSampler`, `EngineVersion`, `SessionRunner` (sesión A+B+C sobre una fuente de tiradas fija o aleatoria; `LiveSession` paso a paso), `MassSimulation` (bloques combinables, semillas derivadas `Seeds.derive`), `SpinFrequencySimulation` |
 | core-strategies | `ChipDistribution`, `DistributionCatalog`, `ProgressionProgram`/`ProgressionEngine` (progresiones declarativas), `SessionRules`, `StopReason`, `StrategyDefinition`, `StrategyLibrary` (50 entradas), `StrategyCards` |
 | core-data | Modelos de experimento, `StorageMode`, estimación de espacio. Interfaces de repositorio en Fase 7 |
 | core-import-export | Secuencias, `LayoutCodec`, `Json` (analizador estricto propio), `StrategyCodec` (`kbrl-strategy` v1). En Fase 7: CSV, informes |

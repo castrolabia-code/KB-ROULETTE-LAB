@@ -10,6 +10,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,6 +26,8 @@ import com.castrolabs.kbrl.app.home.PlaceholderScreen
 import com.castrolabs.kbrl.app.library.LibraryScreen
 import com.castrolabs.kbrl.app.library.StrategyDetailScreen
 import com.castrolabs.kbrl.app.settings.SettingsScreen
+import com.castrolabs.kbrl.app.simulator.SimulatorScreen
+import com.castrolabs.kbrl.app.simulator.SimulatorViewModel
 import com.castrolabs.kbrl.app.strategies.StrategiesViewModel
 import com.castrolabs.kbrl.app.strategies.StrategyEditorScreen
 import com.castrolabs.kbrl.app.ui.KbrlTheme
@@ -37,11 +40,13 @@ enum class Screen { HOME, LIBRARY, STRATEGY, STRATEGY_EDITOR, EDITOR, SIMULATOR,
 private const val MAX_IMPORT_BYTES = 2_000_000
 
 @Composable
-fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, versionName: String) {
+fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, simVm: SimulatorViewModel, versionName: String) {
     val settings by vm.settingsRepository.settings.collectAsStateWithLifecycle()
     val sstate by svm.state.collectAsStateWithLifecycle()
     val editorState by vm.state.collectAsStateWithLifecycle()
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
+    var simulatorTab by rememberSaveable { mutableIntStateOf(0) }
+    var simulatorBack by rememberSaveable { mutableStateOf(Screen.HOME) }
     val context = LocalContext.current
     LaunchedEffect(settings.currency) { vm.onCurrencyChanged() }
     LaunchedEffect(sstate.message) {
@@ -77,6 +82,7 @@ fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, versionName: String) 
             val back = when (screen) {
                 Screen.STRATEGY -> Screen.LIBRARY
                 Screen.STRATEGY_EDITOR -> if (sstate.selected != null) Screen.STRATEGY else Screen.LIBRARY
+                Screen.SIMULATOR -> simulatorBack
                 else -> Screen.HOME
             }
             BackHandler(enabled = screen != Screen.HOME) {
@@ -85,8 +91,12 @@ fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, versionName: String) 
             }
             val home = { screen = Screen.HOME }
             when (screen) {
-                Screen.HOME -> HomeScreen(onOpen = { screen = it })
-                Screen.EDITOR -> EditorScreen(vm, settings, onBack = home)
+                Screen.HOME -> HomeScreen(onOpen = { simulatorTab = 0; simulatorBack = Screen.HOME; screen = it })
+                Screen.EDITOR -> EditorScreen(vm, settings, onBack = home, onSimulate = { simulatorTab = 2; simulatorBack = Screen.EDITOR; screen = Screen.SIMULATOR })
+                Screen.SIMULATOR -> SimulatorScreen(
+                    vm = simVm, rules = editorState.rules, layout = editorState.layout, strategies = svm.library + sstate.user,
+                    currency = settings.currency, animations = settings.animations, onBack = { screen = simulatorBack }, initialTab = simulatorTab,
+                )
                 Screen.LIBRARY -> LibraryScreen(
                     library = svm.library, user = sstate.user, onBack = home,
                     onOpen = { svm.select(it, vm.state.value.rules); screen = Screen.STRATEGY },
@@ -110,6 +120,7 @@ fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, versionName: String) 
                         },
                         onSeed = svm::setSeed,
                         onRunTrial = { svm.runTrial(vm.state.value.rules) },
+                        onSimulate = { simVm.setMass { m -> m.copy(strategy = s) }; simulatorTab = 1; simulatorBack = Screen.STRATEGY; screen = Screen.SIMULATOR },
                     )
                 }
                 Screen.STRATEGY_EDITOR -> {

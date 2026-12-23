@@ -61,6 +61,7 @@ fun StrategyDetailScreen(
     onViewTable: (ChipDistribution, Money) -> Unit,
     onSeed: (Long) -> Unit,
     onRunTrial: () -> Unit,
+    onSimulate: () -> Unit = {},
 ) {
     val s = state.selected ?: return
     Scaffold(topBar = {
@@ -132,6 +133,7 @@ fun StrategyDetailScreen(
                     Button(onClick = onRunTrial, enabled = !state.trial.running && seedText.toLongOrNull() != null) { Text(stringResource(R.string.card_run)) }
                 }
                 Text(stringResource(R.string.card_trial_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                OutlinedButton(onClick = onSimulate) { Text(stringResource(R.string.card_simulate_many)) }
                 if (state.trial.running) CircularProgressIndicator()
                 state.trial.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 state.trial.result?.let { r ->

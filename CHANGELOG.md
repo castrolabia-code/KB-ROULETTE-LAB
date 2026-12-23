@@ -1,5 +1,23 @@
 # Registro de cambios
 
+## [0.4.0] — Fase 4: simulación — 2026-12-23
+
+### Añadido
+- `core-simulation`: sesión paso a paso (`SessionRunner.start`: apuesta decidida antes de cada tirada, tiradas de
+  prisión, detención entre rondas); simulación masiva de sesiones por bloques (`MassSimulation`) con semillas
+  derivadas por sesión, pausa, reanudación, cancelación y combinación determinista entre hilos; resumen con motivos
+  de fin, intervalos de Wilson, IC de la media, percentiles, histograma, caída máxima, racha perdedora y retorno
+  observado por unidad apostada frente al exacto; tiradas masivas de una distribución (`SpinFrequencySimulation`)
+  con frecuencias por casilla, χ² y contraste con el valor esperado exacto.
+- App 0.4.0: módulo Simulador con tres pestañas: ruleta 2D (orden físico, animación opcional, giro aleatorio o
+  número manual, historial, estrategia en vivo con la apuesta visible antes de girar), sesiones masivas (desde la
+  ficha de cualquier estrategia) y tiradas masivas del paño del editor (botón "Simular" habilitado).
+
+### Cambiado
+- `Rational` con camino rápido en `Long` y redondeo único del importe por ronda: sesiones ≈ 10 veces más rápidas,
+  mismos resultados exactos.
+- Camino rápido sin asignaciones en sesiones sin En Prison, verificado contra el liquidador general.
+
 ## [0.3.0] — Fase 3: estrategias — 2026-12-20
 
 ### Añadido

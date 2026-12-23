@@ -63,7 +63,7 @@ import com.castrolabs.kbrl.roulette.RouletteRules
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditorScreen(vm: EditorViewModel, settings: AppSettings, onBack: () -> Unit) {
+fun EditorScreen(vm: EditorViewModel, settings: AppSettings, onBack: () -> Unit, onSimulate: () -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
     val saved by vm.saved.collectAsStateWithLifecycle()
     val currency = settings.currency
@@ -129,7 +129,7 @@ fun EditorScreen(vm: EditorViewModel, settings: AppSettings, onBack: () -> Unit)
                 ModeRow(state.mode, vm::setMode)
                 ToolRow(
                     state, onSave = { savingDialog = true }, onLoad = { loadingDialog = true },
-                    vm = vm,
+                    vm = vm, onSimulate = onSimulate,
                 )
             }
             val details: @Composable () -> Unit = {
@@ -213,7 +213,7 @@ private fun ModeRow(mode: EditorMode, onMode: (EditorMode) -> Unit) {
 }
 
 @Composable
-private fun ToolRow(state: EditorUiState, onSave: () -> Unit, onLoad: () -> Unit, vm: EditorViewModel) {
+private fun ToolRow(state: EditorUiState, onSave: () -> Unit, onLoad: () -> Unit, vm: EditorViewModel, onSimulate: () -> Unit) {
     val e = state.editor
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Tool("↶ " + stringResource(R.string.tool_undo), e.canUndo, vm::undo)
@@ -223,7 +223,7 @@ private fun ToolRow(state: EditorUiState, onSave: () -> Unit, onLoad: () -> Unit
         Tool("×2 " + stringResource(R.string.tool_duplicate), !state.layout.isEmpty, vm::duplicate)
         Tool(stringResource(R.string.tool_save), !state.layout.isEmpty, onSave)
         Tool(stringResource(R.string.tool_load), true, onLoad)
-        Tool(stringResource(R.string.tool_simulate), false) {}
+        Tool(stringResource(R.string.tool_simulate), !state.layout.isEmpty, onSimulate)
     }
 }
 

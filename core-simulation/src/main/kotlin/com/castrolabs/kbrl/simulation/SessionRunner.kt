@@ -217,9 +217,10 @@ public class SessionRunner(
         }
 
     /** Sesión paso a paso: [LiveSession.next] decide la apuesta; [LiveSession.spin] aplica la tirada. */
-    public fun start(): LiveSession = LiveSession()
+    /** [reportRounds]: construir el registro de cada ronda para [SpinReport.completedRound] aunque no se guarde traza. */
+    public fun start(reportRounds: Boolean = false): LiveSession = LiveSession(reportRounds)
 
-    public inner class LiveSession internal constructor() {
+    public inner class LiveSession internal constructor(private val reportRounds: Boolean) {
         private var state = ProgressionEngine.initial(program)
         public var bankroll: Money = session.initialBankroll
             private set
@@ -294,7 +295,7 @@ public class SessionRunner(
                 inRound = true
                 roundBet = bet
                 roundStart = bankroll
-                roundPockets = if (traceLimit > trace.size) ArrayList(2) else null
+                roundPockets = if (reportRounds || traceLimit > trace.size) ArrayList(2) else null
                 staked = bet.staked
                 bankroll -= staked
                 totalStaked += staked
@@ -338,7 +339,7 @@ public class SessionRunner(
             if (lossRun > longestLoss) longestLoss = lossRun
             trackExtremes()
             val record = roundPockets?.let { RoundRecord(rounds, it, bet.distributionIndex, bet.units, bet.unitValue, bet.staked, net, bankroll, outcome) }
-            record?.let { trace += it }
+            if (record != null && traceLimit > trace.size) trace += record
             roundBet = null
             roundPockets = null
             if (state.stopRequested) finish(StopReason.STRATEGY_STOP)
@@ -363,7 +364,7 @@ public class SessionRunner(
                 rounds++
                 trackExtremes()
                 val bet = roundBet!!
-                roundPockets?.let { trace += RoundRecord(rounds, it, bet.distributionIndex, bet.units, bet.unitValue, bet.staked, bankroll - roundStart, bankroll, null) }
+                roundPockets?.takeIf { traceLimit > trace.size }?.let { trace += RoundRecord(rounds, it, bet.distributionIndex, bet.units, bet.unitValue, bet.staked, bankroll - roundStart, bankroll, null) }
                 inRound = false
             }
             return SessionResult(

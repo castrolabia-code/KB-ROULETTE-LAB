@@ -81,6 +81,35 @@ modifican: **Editar una copia** crea una estrategia propia.
 El cartel superior indica si la estrategia es válida; **Guardar** solo se habilita entonces. Las estrategias son
 datos: la app nunca ejecuta código importado y ninguna regla puede ver tiradas futuras.
 
+## Simulador
+
+El simulador tiene tres pestañas. Ninguna usa dinero real: todo se expresa en unidades virtuales o en la moneda
+de presentación elegida.
+
+### Ruleta 2D
+- Pulse **Girar** para obtener una tirada con el generador, o escriba un número y pulse **Usar número** para
+  introducir resultados manualmente (por ejemplo, para reproducir una secuencia).
+- El resultado se decide antes de la animación; si las animaciones están desactivadas en Configuración, el giro es
+  inmediato. La semilla permite repetir exactamente la misma serie.
+- Elija una **estrategia** para jugarla en vivo: antes de cada tirada se muestra la próxima apuesta, el valor por
+  unidad y la banca; tras cada ronda, su resultado. **Detener sesión** termina la sesión entre rondas.
+
+### Sesiones masivas
+- Desde la ficha de una estrategia pulse **Simular muchas sesiones…**, o elija la estrategia en la pestaña.
+- Indique el número de sesiones, el tope de tiradas por sesión y la semilla. El total máximo es de 100 millones de
+  tiradas; por encima de 10 millones se avisa de **modo investigación** (puede tardar y gastar batería).
+- **Pausar** detiene la simulación al terminar el bloque en curso sin perder nada; **Reanudar** continúa;
+  **Cancelar** la descarta. El resultado con la misma semilla es siempre el mismo, aunque se pause.
+- Los resultados muestran los motivos de fin de las sesiones, el porcentaje de sesiones con ganancia y la
+  probabilidad de ruina con intervalos de confianza de Wilson, el neto medio con su intervalo, percentiles,
+  histograma y el **retorno observado por unidad apostada** junto al **retorno exacto de la regla**: ninguna
+  progresión cambia este último.
+
+### Tiradas masivas
+- Desde el editor de apuestas pulse **Simular**: se simula la distribución del paño con apuesta plana.
+- Se muestran las frecuencias por casilla frente a la esperada, la prueba χ² y la desviación del neto medio respecto
+  del valor exacto, expresada en errores estándar.
+
 ## Configuración
 
 Tema (automático, claro, oscuro), estilo de paño, animaciones, reglas por defecto y moneda. Puede definir una

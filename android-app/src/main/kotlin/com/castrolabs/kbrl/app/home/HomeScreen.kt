@@ -35,7 +35,7 @@ data class ModuleEntry(val screen: Screen, val title: Int, val description: Int,
 val MODULES = listOf(
     ModuleEntry(Screen.LIBRARY, R.string.module_library, R.string.module_library_desc, "▤", null),
     ModuleEntry(Screen.EDITOR, R.string.module_editor, R.string.module_editor_desc, "◉", null),
-    ModuleEntry(Screen.SIMULATOR, R.string.module_simulator, R.string.module_simulator_desc, "◎", 4),
+    ModuleEntry(Screen.SIMULATOR, R.string.module_simulator, R.string.module_simulator_desc, "◎", null),
     ModuleEntry(Screen.STATISTICS, R.string.module_statistics, R.string.module_statistics_desc, "∑", 5),
     ModuleEntry(Screen.COMPARATOR, R.string.module_comparator, R.string.module_comparator_desc, "⇄", 5),
     ModuleEntry(Screen.LAB, R.string.module_lab, R.string.module_lab_desc, "χ²", 6),

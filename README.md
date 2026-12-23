@@ -8,7 +8,7 @@ Laboratorio matemático para investigar, simular y comparar sistemas de apuestas
 
 ## Estado
 
-Fases 1 (núcleo), 2 (paños y editor) y 3 (estrategias: motor de progresiones, biblioteca de 50 entradas, editor universal) completadas. Ver [docs/SEGUIMIENTO.md](docs/SEGUIMIENTO.md) para el
+Fases 1 (núcleo), 2 (paños y editor) 3 (estrategias: motor de progresiones, biblioteca de 50 entradas, editor universal) y 4 (simulación: ruleta 2D, sesiones masivas, tiradas masivas) completadas. Ver [docs/SEGUIMIENTO.md](docs/SEGUIMIENTO.md) para el
 estado detallado, las pruebas y las tareas pendientes. Manual: [docs/MANUAL_USUARIO.md](docs/MANUAL_USUARIO.md).
 
 ## Estructura
