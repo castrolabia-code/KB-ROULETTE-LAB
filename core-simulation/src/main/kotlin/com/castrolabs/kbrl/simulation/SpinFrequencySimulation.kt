@@ -11,7 +11,9 @@ import com.castrolabs.kbrl.roulette.SpinResolver
 import com.castrolabs.kbrl.roulette.WheelProbabilities
 import com.castrolabs.kbrl.roulette.ZeroRule
 import com.castrolabs.kbrl.statistics.Inference
+import com.castrolabs.kbrl.statistics.RunLengthHistogram
 import com.castrolabs.kbrl.statistics.RunningStats
+import com.castrolabs.kbrl.roulette.PocketColor
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -29,7 +31,16 @@ public data class FrequencyReport(
     val zScore: Double,
     val totalNet: Money,
     val totalStaked: Money,
+    /** Rachas de color consecutivas: índice 0 verde, 1 rojo, 2 negro. */
+    val colorRuns: List<RunLengthHistogram> = emptyList(),
 ) {
+    /** Tiradas por color (verde, rojo, negro), derivadas del conteo por casilla. */
+    val colorCounts: LongArray get() {
+        val out = LongArray(3)
+        for (i in counts.indices) if (counts[i] > 0) out[COLOR_INDEX[i].toInt()] += counts[i]
+        return out
+    }
+
     val withinFiveSe: Boolean get() = abs(zScore) <= 5.0
 }
 
@@ -53,6 +64,9 @@ public class SpinFrequencySimulation(
     private var netMicros = 0L
     private var stakedMicros = 0L
     private val stats = RunningStats()
+    private val runs = List(3) { RunLengthHistogram() }
+    private var runColor = -1
+    private var runLength = 0
     public var spins: Long = 0L; private set
     public var rounds: Long = 0L; private set
 
@@ -71,6 +85,7 @@ public class SpinFrequencySimulation(
                 if ((done and 0xFFFF) == 0L && cancelled()) return false
                 val p = sampler.nextPocketIndex()
                 counts[p]++
+                track(p)
                 val n = c.netMicros(p)
                 netMicros = Math.addExact(netMicros, n)
                 stakedMicros = Math.addExact(stakedMicros, staked)
@@ -84,12 +99,14 @@ public class SpinFrequencySimulation(
                 if ((rounds and 0x3FF) == 0L && cancelled()) return false
                 var res = resolver.resolve(layout, sampler.next())
                 counts[res.pocket.index]++
+                track(res.pocket.index)
                 var cash = res.cashFlow.micros
                 var prisoners: List<ImprisonedBet> = res.imprisoned
                 done++
                 while (prisoners.isNotEmpty()) {
                     res = resolver.resolve(BetLayout.EMPTY, sampler.next(), prisoners)
                     counts[res.pocket.index]++
+                    track(res.pocket.index)
                     cash += res.cashFlow.micros
                     prisoners = res.imprisoned
                     done++
@@ -102,6 +119,15 @@ public class SpinFrequencySimulation(
             spins += done
         }
         return true
+    }
+
+    private fun track(pocketIndex: Int) {
+        val c = COLOR_INDEX[pocketIndex].toInt()
+        if (c == runColor) runLength++ else {
+            if (runColor >= 0) runs[runColor].add(runLength)
+            runColor = c
+            runLength = 1
+        }
     }
 
     public fun report(): FrequencyReport {
@@ -118,6 +144,18 @@ public class SpinFrequencySimulation(
         return FrequencyReport(
             spins, rounds, counts.copyOf(), chi, stats.mean, se, expected,
             if (se == 0.0) 0.0 else (stats.mean - expected) / se, Money(netMicros), Money(stakedMicros),
+            runs.mapIndexed { c, h ->
+                // incluye la racha en curso sin alterar el estado
+                RunLengthHistogram(h.maxLength).also { copy ->
+                    h.counts.forEachIndexed { len, k -> if (k > 0) copy.addMany(len, k, if (len == h.maxLength) h.longest else len) }
+                    if (c == runColor && runLength > 0) copy.add(runLength)
+                }
+            },
         )
     }
+}
+
+/** Color por índice de casilla: 0 verde, 1 rojo, 2 negro. */
+internal val COLOR_INDEX: ByteArray = ByteArray(Pocket.DOUBLE_ZERO_INDEX + 1) { i ->
+    when (Pocket(i).color) { PocketColor.GREEN -> 0; PocketColor.RED -> 1; PocketColor.BLACK -> 2 }
 }

@@ -72,6 +72,12 @@ public data class SessionResult(
     val cyclesCompleted: Long,
     val cappedRounds: Long,
     val trace: List<RoundRecord>,
+    /** Suma de los netos positivos de las rondas. */
+    val grossProfit: Money = Money.ZERO,
+    /** Suma (en valor absoluto) de los netos negativos de las rondas. grossProfit − grossLoss = net. */
+    val grossLoss: Money = Money.ZERO,
+    /** Importe apostado con cada distribución de la estrategia (mismo orden que en la estrategia). */
+    val stakedPerDistribution: List<Money> = emptyList(),
 ) {
     val net: Money get() = finalBankroll - initialBankroll
 }
@@ -241,6 +247,9 @@ public class SessionRunner(
         private var winRun = 0
         private var lossRun = 0
         private var capped = 0L
+        private var grossProfit = 0L
+        private var grossLoss = 0L
+        private val stakedPerDist = LongArray(dists.size)
         private val trace = ArrayList<RoundRecord>(minOf(traceLimit, 4096))
         private var finished: SessionResult? = null
 
@@ -299,6 +308,7 @@ public class SessionRunner(
                 staked = bet.staked
                 bankroll -= staked
                 totalStaked += staked
+                stakedPerDist[bet.distributionIndex] = Math.addExact(stakedPerDist[bet.distributionIndex], staked.micros)
                 if (staked > maxStake) maxStake = staked
                 if (bet.capped) capped++
                 val g2 = grossHalfUnits
@@ -328,6 +338,7 @@ public class SessionRunner(
             inRound = false
             rounds++
             val net = bankroll - roundStart
+            addGross(net)
             val outcome = when { net.isPositive -> RoundOutcome.WIN; net.isNegative -> RoundOutcome.LOSS; else -> RoundOutcome.PUSH }
             when (outcome) {
                 RoundOutcome.WIN -> { wins++; winRun++; lossRun = 0 }
@@ -348,6 +359,11 @@ public class SessionRunner(
             return record
         }
 
+        private fun addGross(net: Money) {
+            if (net.isPositive) grossProfit = Math.addExact(grossProfit, net.micros)
+            else if (net.isNegative) grossLoss = Math.subtractExact(grossLoss, net.micros)
+        }
+
         private fun trackExtremes() {
             if (bankroll > peak) peak = bankroll
             if (bankroll < lowest) lowest = bankroll
@@ -362,6 +378,7 @@ public class SessionRunner(
             if (inRound) {
                 held = prisoners.fold(Money.ZERO) { a, b -> a + b.amount }
                 rounds++
+                addGross(bankroll - roundStart)
                 trackExtremes()
                 val bet = roundBet!!
                 roundPockets?.takeIf { traceLimit > trace.size }?.let { trace += RoundRecord(rounds, it, bet.distributionIndex, bet.units, bet.unitValue, bet.staked, bankroll - roundStart, bankroll, null) }
@@ -370,6 +387,7 @@ public class SessionRunner(
             return SessionResult(
                 reason, spins, rounds, session.initialBankroll, bankroll, held, peak, lowest, maxDd, maxStake, totalStaked,
                 wins, losses, pushes, longestWin, longestLoss, state.cycles, capped, trace.toList(),
+                Money(grossProfit), Money(grossLoss), stakedPerDist.map { Money(it) },
             ).also { finished = it }
         }
     }
