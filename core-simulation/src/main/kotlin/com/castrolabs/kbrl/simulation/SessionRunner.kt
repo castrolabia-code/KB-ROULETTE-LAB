@@ -370,6 +370,16 @@ public class SessionRunner(
             if (peak - bankroll > maxDd) maxDd = peak - bankroll
         }
 
+        /**
+         * Estado actual como resultado provisional (sesión en curso): mismo formato que el final, sin traza. El motivo
+         * de fin es provisional y no debe mostrarse como tal.
+         */
+        public fun snapshot(): SessionResult = finished ?: SessionResult(
+            StopReason.MANUAL_STOP, spins, rounds, session.initialBankroll, bankroll, prisoners.fold(Money.ZERO) { a, b -> a + b.amount },
+            maxOf(peak, bankroll), minOf(lowest, bankroll), maxDd, maxStake, totalStaked, wins, losses, pushes, longestWin, longestLoss,
+            state.cycles, capped, emptyList(), Money(grossProfit), Money(grossLoss), stakedPerDist.map { Money(it) },
+        )
+
         /** Termina la sesión. Una ronda cortada con fichas en prisión cuenta como ronda y su retenido se informa aparte. */
         public fun finish(reason: StopReason): SessionResult {
             finished?.let { return it }

@@ -8,7 +8,7 @@ Laboratorio matemático para investigar, simular y comparar sistemas de apuestas
 
 ## Estado
 
-Fases 1 (núcleo), 2 (paños y editor) 3 (estrategias: motor de progresiones, biblioteca de 50 entradas, editor universal) y 4 (simulación: ruleta 2D, sesiones masivas, tiradas masivas) completadas. Ver [docs/SEGUIMIENTO.md](docs/SEGUIMIENTO.md) para el
+Fases 1 (núcleo), 2 (paños y editor) 3 (estrategias: motor de progresiones, biblioteca de 50 entradas, editor universal) 4 (simulación: ruleta 2D, sesiones masivas, tiradas masivas) y 5 (estadísticas Básico/Avanzado, gráficos, comparador) completadas. Ver [docs/SEGUIMIENTO.md](docs/SEGUIMIENTO.md) para el
 estado detallado, las pruebas y las tareas pendientes. Manual: [docs/MANUAL_USUARIO.md](docs/MANUAL_USUARIO.md).
 
 ## Estructura
@@ -17,7 +17,7 @@ estado detallado, las pruebas y las tareas pendientes. Manual: [docs/MANUAL_USUA
 |---|---|
 | `core-math` | Racionales exactos, dinero en punto fijo, monedas configurables, resolución lineal exacta |
 | `core-roulette` | Casillas, cilindros (orden físico), reglas (europea, americana, francesa, La Partage, En Prison), catálogo geométrico de apuestas, liquidación y motor analítico exacto |
-| `core-statistics` | Estadísticas incrementales, Wilson, χ², funciones especiales, percentiles |
+| `core-statistics` | Estadísticas incrementales, Wilson, χ², funciones especiales, percentiles, series reducidas para gráficos, rachas |
 | `core-simulation` | Generador xoshiro256** versionado, muestreo exacto de casillas, versión del motor |
 | `core-strategies` | Distribuciones de fichas declarativas, 15 distribuciones estudiadas, sectores del cilindro |
 | `core-data` | Modelos de experimento y modalidades de almacenamiento |

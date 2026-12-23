@@ -48,6 +48,7 @@ fun WheelCanvas(
     spinId: Long,
     animate: Boolean,
     onSettled: () -> Unit,
+    durationMillis: Int = 2600,
     modifier: Modifier = Modifier,
 ) {
     val order = wheel.physicalOrder
@@ -60,7 +61,7 @@ fun WheelCanvas(
         val current = rotation.value
         val mod = ((current + i * sector) % 360f + 360f) % 360f
         val target = current - mod - if (animate) 4 * 360f else 0f
-        if (animate) rotation.animateTo(target, tween(2600, easing = FastOutSlowInEasing)) else rotation.snapTo(target)
+        if (animate) rotation.animateTo(target, tween(durationMillis, easing = FastOutSlowInEasing)) else rotation.snapTo(target)
         onSettled()
     }
     Canvas(

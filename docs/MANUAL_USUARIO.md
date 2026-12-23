@@ -92,7 +92,11 @@ de presentación elegida.
 - El resultado se decide antes de la animación; si las animaciones están desactivadas en Configuración, el giro es
   inmediato. La semilla permite repetir exactamente la misma serie.
 - Elija una **estrategia** para jugarla en vivo: antes de cada tirada se muestra la próxima apuesta, el valor por
-  unidad y la banca; tras cada ronda, su resultado. **Detener sesión** termina la sesión entre rondas.
+  unidad, la banca y el estado de la progresión (multiplicador, paso, línea, rachas); tras cada ronda, su resultado.
+- **Automático** gira de forma continua; **Pausar** lo detiene y **Continuar** lo reanuda. **Finalizar** termina la
+  sesión. La velocidad de la animación (lenta, normal, rápida) se elige en Configuración; no afecta al resultado.
+- El **paño** muestra la apuesta jugada con sus fichas, el número ganador y las apuestas ganadoras resaltadas.
+- Debajo aparecen las estadísticas de la sesión en curso y la evolución del capital.
 
 ### Sesiones masivas
 - Desde la ficha de una estrategia pulse **Simular muchas sesiones…**, o elija la estrategia en la pestaña.
@@ -100,6 +104,7 @@ de presentación elegida.
   tiradas; por encima de 10 millones se avisa de **modo investigación** (puede tardar y gastar batería).
 - **Pausar** detiene la simulación al terminar el bloque en curso sin perder nada; **Reanudar** continúa;
   **Cancelar** la descarta. El resultado con la misma semilla es siempre el mismo, aunque se pause.
+- Durante la ejecución se indica el tiempo restante estimado (orientativo).
 - Los resultados muestran los motivos de fin de las sesiones, el porcentaje de sesiones con ganancia y la
   probabilidad de ruina con intervalos de confianza de Wilson, el neto medio con su intervalo, percentiles,
   histograma y el **retorno observado por unidad apostada** junto al **retorno exacto de la regla**: ninguna
@@ -110,8 +115,39 @@ de presentación elegida.
 - Se muestran las frecuencias por casilla frente a la esperada, la prueba χ² y la desviación del neto medio respecto
   del valor exacto, expresada en errores estándar.
 
+## Estadísticas
+
+El selector **Básico / Avanzado** aparece en cada informe (y en Configuración). Los dos modos usan exactamente los
+mismos datos y cálculos: el Avanzado solo muestra más indicadores, intervalos y gráficos. Cambiar de modo no
+reinicia ni recalcula ningún experimento. Toque un indicador con ⓘ para ver su explicación.
+
+- **Sesión**: ejecuta una sesión completa de una estrategia y muestra la evolución del capital; en modo Avanzado,
+  además, la evolución de las apuestas, el beneficio o pérdida por ronda, el drawdown y las rachas.
+- **Sesiones masivas**: el último resultado del simulador, con histograma del resultado por sesión, filtros por
+  motivo de fin y, en modo Avanzado, distribución acumulada, distribución de máximas pérdidas y retorno teórico
+  frente a observado.
+- **Tiradas masivas**: frecuencias por número y por color frente a las esperadas y, en modo Avanzado, rachas de
+  color y la prueba χ².
+
+Gráficos: toque un punto o una barra para ver su valor; pellizque o arrastre para ampliar y desplazar las series;
+doble toque para restablecer. Con muchas rondas, cada tramo del gráfico muestra el mínimo y el máximo (franja) y el
+último valor (línea), sin alterar las estadísticas. Los porcentajes de sesiones van acompañados de intervalos de
+Wilson al 95 %. Recuerde que las rondas de una progresión no son independientes, que las muestras pequeñas son
+poco fiables y que las pérdidas raras pero grandes pueden no aparecer en una simulación corta.
+
+## Comparador
+
+Compare de 2 a 16 estrategias (10 seleccionadas por defecto). Con **Comparación controlada** todas reciben la misma
+secuencia de resultados en cada sesión, pero cada una conserva su capital, su estado, sus reglas y sus condiciones
+de detención. La tabla compara capital final, retorno, probabilidad de beneficio, resultado medio, pérdida máxima,
+volatilidad, drawdown, supervivencia, agotamiento, total apostado, objetivo alcanzado y capital requerido. Ordene
+tocando un encabezado o con **Ordenar por**, y filtre por cualquier indicador con un mínimo y un máximo.
+
+La app nunca declara una estrategia superior: todas tienen el retorno esperado por unidad apostada que fija la
+regla, y un porcentaje alto de sesiones ganadoras suele ir acompañado de pérdidas raras pero grandes.
+
 ## Configuración
 
-Tema (automático, claro, oscuro), estilo de paño, animaciones, reglas por defecto y moneda. Puede definir una
+Tema (automático, claro, oscuro), estilo de paño, animaciones y su velocidad, modo de estadísticas, reglas por defecto y moneda. Puede definir una
 moneda personalizada (símbolo, decimales y denominaciones de fichas). Cambiar de moneda solo cambia la
 representación: no se convierten importes.

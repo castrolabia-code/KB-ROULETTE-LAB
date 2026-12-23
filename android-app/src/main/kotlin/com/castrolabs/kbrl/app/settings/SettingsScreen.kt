@@ -65,6 +65,15 @@ fun SettingsScreen(settings: AppSettings, versionName: String, onChange: ((AppSe
                 }
                 Switch(settings.animations, { v -> onChange { it.copy(animations = v) } })
             }
+            if (settings.animations) Section(stringResource(R.string.settings_spin_speed)) {
+                Choice(settings.spinSpeed == SpinSpeed.SLOW, stringResource(R.string.speed_slow)) { onChange { it.copy(spinSpeed = SpinSpeed.SLOW) } }
+                Choice(settings.spinSpeed == SpinSpeed.NORMAL, stringResource(R.string.speed_normal)) { onChange { it.copy(spinSpeed = SpinSpeed.NORMAL) } }
+                Choice(settings.spinSpeed == SpinSpeed.FAST, stringResource(R.string.speed_fast)) { onChange { it.copy(spinSpeed = SpinSpeed.FAST) } }
+            }
+            Section(stringResource(R.string.settings_stats_mode)) {
+                Choice(!settings.statsAdvanced, stringResource(R.string.stats_basic)) { onChange { it.copy(statsAdvanced = false) } }
+                Choice(settings.statsAdvanced, stringResource(R.string.stats_advanced)) { onChange { it.copy(statsAdvanced = true) } }
+            }
             HorizontalDivider()
             Section(stringResource(R.string.settings_rules)) {
                 for (r in RouletteRules.PRESETS) Choice(settings.rulesId == r.id, r.displayName) { onChange { it.copy(rulesId = r.id) } }

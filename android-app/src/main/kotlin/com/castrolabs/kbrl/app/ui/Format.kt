@@ -24,6 +24,9 @@ object Format {
         return if (frac.length > 18) percent(r) else "$frac (${percent(r)})"
     }
 
+    /** Entero con separador de miles: 1.000.000. */
+    fun integer(n: Long): String = String.format(locale, "%,d", n).replace("-", MINUS)
+
     fun decimal(d: Double, digits: Int = 4): String = String.format(locale, "%.${digits}f", d).replace("-", MINUS)
 
     /** Importe con signo explícito: "+59,00 u", "−4,00 u", "0,00 u". */

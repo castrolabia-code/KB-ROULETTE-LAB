@@ -14,12 +14,18 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 /** Estilo visual del paño. Solo afecta al dibujo: la geometría y los cálculos son los mismos. */
 enum class TableStyle { CLASSIC, MINIMAL }
 
+/** Duración de la animación de giro de la ruleta 2D (la animación nunca influye en el resultado). */
+enum class SpinSpeed(val millis: Int) { SLOW(4200), NORMAL(2600), FAST(1100) }
+
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val tableStyle: TableStyle = TableStyle.CLASSIC,
     val animations: Boolean = true,
     val rulesId: String = RouletteRules.EUROPEAN.id,
     val currency: CurrencySpec = CurrencySpec.VIRTUAL_UNITS,
+    /** Modo estadístico: Básico (false) o Avanzado (true). Cambiarlo no recalcula nada. */
+    val statsAdvanced: Boolean = false,
+    val spinSpeed: SpinSpeed = SpinSpeed.NORMAL,
 ) {
     val rules: RouletteRules get() = RouletteRules.PRESETS.firstOrNull { it.id == rulesId } ?: RouletteRules.EUROPEAN
 }
@@ -44,6 +50,8 @@ class SettingsRepository(context: Context) {
             animations = prefs.getBoolean("animations", default.animations),
             rulesId = prefs.getString("rules", null) ?: default.rulesId,
             currency = prefs.getString("currency", null)?.let { CurrencyCodec.decodeOrNull(it) } ?: default.currency,
+            statsAdvanced = prefs.getBoolean("statsAdvanced", default.statsAdvanced),
+            spinSpeed = enumOr(prefs.getString("spinSpeed", null), default.spinSpeed),
         )
     }
 
@@ -54,6 +62,8 @@ class SettingsRepository(context: Context) {
             .putBoolean("animations", s.animations)
             .putString("rules", s.rulesId)
             .putString("currency", CurrencyCodec.encode(s.currency))
+            .putBoolean("statsAdvanced", s.statsAdvanced)
+            .putString("spinSpeed", s.spinSpeed.name)
             .apply()
     }
 

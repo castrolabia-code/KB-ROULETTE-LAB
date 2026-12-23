@@ -1,6 +1,6 @@
 # Documento de seguimiento — KB ROULETTE LAB
 
-Última actualización: 2026-12-23 (Fase 4) · App 0.4.0 · Versión del motor: `1.0.0` · Generador: `xoshiro256**-1.0/splitmix64-seed/lemire-bounded/v1`
+Última actualización: 2026-12-23 (Fase 5) · App 0.5.0 · Versión del motor: `1.0.0` · Generador: `xoshiro256**-1.0/splitmix64-seed/lemire-bounded/v1`
 
 ## Estado por fase
 
@@ -10,7 +10,7 @@
 | 2. Paños | App Android (Compose), paño clásico y minimalista, geometría táctil, análisis por número | **Completada** (falta prueba en dispositivo físico) |
 | 3. Estrategias | Motor declarativo de progresiones, editor universal, biblioteca de 50 entradas | **Completada**: motor de progresiones, reglas de sesión, ejecutor de sesiones, 50 entradas con ficha, editor A+B+C, JSON de estrategias |
 | 4. Simulación | Ruleta 2D, simulación masiva, sesiones con capital y límites | **Completada**: sesión paso a paso, ruleta 2D con estrategia en vivo, sesiones masivas por bloques (pausa, reanudación, cancelación, varios hilos con resultado idéntico), tiradas masivas con χ² y contraste exacto. Falta medir en dispositivo físico |
-| 5. Estadísticas | Modos Básico y Avanzado, gráficos, comparador | Iniciada: Welford, Wilson, χ², percentiles |
+| 5. Estadísticas | Modos Básico y Avanzado, gráficos, comparador | **Completada**: informe único de indicadores con nivel Básico/Avanzado (sesión y sesiones masivas), gráficos (capital, apuestas, beneficio/pérdida por ronda, drawdown, rachas, histograma, distribución acumulada, máximas pérdidas, frecuencias por número y color, rachas de color, teórico frente a observado, comparación con intervalos), módulo Estadísticas, comparador de 2 a 16 estrategias con secuencia común, orden y filtro. Además: modo automático, velocidad, paño con apuesta y ganadoras resaltadas y estado de la progresión en la ruleta 2D (huecos de §12) y tiempo restante estimado (§13). Exportación de gráficos: Fase 7 |
 | 6. Investigación | Frecuencias, rachas, datos históricos, sesgos | Pendiente |
 | 7. Almacenamiento y exportaciones | Room, historial, CSV/JSON/PDF/PNG | Iniciada: importación de secuencias, formato `LayoutCodec` y guardado local provisional de distribuciones |
 | 8. Validación | Pruebas funcionales, de interfaz y de rendimiento en dispositivos | Pendiente |
@@ -35,16 +35,17 @@
 | 13 | Límites de mesa | ✅ Detener, apostar el máximo, reiniciar; mínimo por posición | `SessionRunnerTest.tableLimits` |
 | 14 | Capital insuficiente | ✅ Ruina distinguida de capital insuficiente; importes fuera de rango sin desbordamiento | `SessionRunnerTest`, `SessionOverflowTest` |
 | 15 | Reproducibilidad de semillas | ✅ Generador, semillas derivadas por sesión y resultados masivos independientes del tamaño de bloque y del número de hilos | `RandomTest`, `MassSimulationTest` |
-| 16 | Consistencia Básico/Avanzado | ⏳ Fase 5 | — |
+| 16 | Consistencia Básico/Avanzado | ✅ Un único informe: el modo Básico es un subconjunto filtrado con valores idénticos; el selector no recalcula (probado también en la interfaz) | `StatisticsModesTest`, `Phase5Test` |
 | 17 | Igualdad paño clásico/minimalista | ✅ Por construcción: `TableGeometry` y `TableViewport` no reciben el estilo; toda posición se alcanza tocando su ficha | `TableGeometryTest`, capturas `TableScreenshotTest` |
 | 18 | Precisión monetaria | ✅ | `MoneyTest` |
 | 19 | Integridad de importaciones/exportaciones | 🟡 Parcial: secuencias, distribuciones y estrategias (las 50 ida y vuelta exactas; archivos malformados rechazados). Faltan CSV/PDF/PNG | `SpinSequenceParserTest`, `LayoutCodecTest`, `StrategyCodecTest` |
 | 20 | Recuperación de experimentos | ⏳ Fase 7 (instantánea del generador ya probada) | `RandomTest` |
 | 21 | Cancelación y pausa | ✅ Detención manual de una sesión; un bloque cancelado se descarta y al repetirlo el resultado es idéntico al de una ejecución sin interrupciones; pausa entre bloques; cancelación de tiradas masivas | `SessionRunnerTest`, `MassSimulationTest`, `SimulatorFlowTest` |
 
-Resultados de la última ejecución: **125 pruebas, 0 fallos** (`./gradlew check` y pruebas de interfaz, JDK 21): 111 del
-núcleo y 14 de interfaz Android (Robolectric: paño, biblioteca, ficha, editor de estrategias, ruleta 2D, estrategia en
-vivo, sesiones masivas, tiradas masivas, tableta horizontal, capturas).
+Resultados de la última ejecución: **137 pruebas, 0 fallos** (`./gradlew check` y pruebas de interfaz, JDK 21): 120 del
+núcleo y 17 de interfaz Android (Robolectric: paño, biblioteca, ficha, editor de estrategias, ruleta 2D con modo
+automático y finalización, sesiones masivas en Básico y Avanzado, tiradas masivas, estadísticas de una sesión,
+comparador de 10 estrategias en teléfono y tableta, capturas).
 
 Valores exactos adicionales verificados:
 - En Prison "permanece retenida": −1/74. "Pierde con segundo cero": −19/1369. Por niveles con máximo 2: −685/49987.
@@ -55,6 +56,9 @@ Valores exactos adicionales verificados:
 - Sesión paso a paso idéntica a la ejecución completa (Labouchère con En Prison).
 - Apuesta plana en 400 sesiones × 500 tiradas: retorno observado por unidad apostada dentro de ±5 EE de −1/37.
 - Rueda experimental con el 17 de peso doble: frecuencia observada coherente con el modelo.
+- Identidad beneficio bruto − pérdida bruta = neto en las 50 entradas (Europea y En Prison), sesión a sesión.
+- Sesión detallada (`SessionAnalysis`) idéntica a la ejecución simple; comparación controlada: cada estrategia ve la
+  misma secuencia de casillas en cada sesión.
 
 ## Rendimiento medido
 
@@ -74,8 +78,8 @@ unos minutos en un núcleo; en un teléfono cabe esperar bastante menos, pendien
 
 | Variante | Tamaño |
 |---|---|
-| APK de depuración | 11,8 MB |
-| APK de distribución (R8, sin firmar) | 1,6 MB |
+| APK de depuración | 12,2 MB |
+| APK de distribución (R8, sin firmar) | 1,7 MB |
 
 ## Pendientes y limitaciones conocidas
 
@@ -85,6 +89,11 @@ unos minutos en un núcleo; en un teléfono cabe esperar bastante menos, pendien
   requerirá claves de traducción para esos textos (la interfaz ya usa `strings.xml`).
 - Guardado de distribuciones en SharedPreferences: provisional hasta Room (Fase 7).
 - Los resultados de simulaciones masivas no se guardan todavía (historial en Fase 7); se pierden al cerrar la app.
+- Exportación de gráficos e informes (PNG/CSV/PDF): Fase 7. Los gráficos ya permiten seleccionar valores, zoom
+  (pellizcar/arrastrar, doble toque para restablecer) y filtrar por motivo de fin.
+- Los histogramas y percentiles de sesiones masivas guardan una columna por sesión (≈ 30 bytes/sesión: unos 30 MB
+  con 10⁶ sesiones). Las series de una sesión se reducen a 1024 tramos mínimo–máximo solo para dibujar.
+- Las etiquetas de indicadores proceden del núcleo en español (igual que los nombres de apuestas).
 - La ruleta 2D es una representación del orden físico; no modela física de la bola (el resultado lo decide el generador).
 - Estrategias del usuario guardadas como archivos JSON privados (provisional hasta Room, Fase 7).
 

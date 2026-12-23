@@ -67,6 +67,8 @@ public class SessionAnalysis(
     public val strategy: StrategyDefinition,
     public val result: SessionResult,
     public val tracker: SessionTracker,
+    /** Falso para una sesión en curso (resultado provisional). */
+    public val finished: Boolean = true,
 ) {
     /** Valor esperado exacto por unidad apostada de cada distribución. */
     public val expectedReturnPerDistribution: List<Rational> = strategy.distributions.map { StrategyCards.facts(it, rules).expectedReturnPerUnitStaked }

@@ -1,6 +1,7 @@
 package com.castrolabs.kbrl.app
 
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -52,9 +53,18 @@ class SimulatorFlowTest {
         compose.waitForIdle()
         waitText("Próxima apuesta")
         compose.onNodeWithText("Girar").performScrollTo().performClick()
-        waitText("Ronda 1")
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Ronda 1"))
+        waitText("Paño: última apuesta jugada")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Paño: última apuesta jugada"))
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/simulator_live_strategy.png")
+        // Automático → Pausar → Finalizar (sección 12)
+        compose.onNodeWithText("Automático").performScrollTo().performClick()
+        waitText("Historial (4)", 60_000)
+        compose.onNodeWithText("Pausar").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Finalizar").performScrollTo().performClick()
+        waitText("Detenida manualmente")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Evolución del capital"))
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/simulator_live_auto.png")
     }
 
     @Test
@@ -65,11 +75,17 @@ class SimulatorFlowTest {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Simular muchas sesiones…"))
         compose.onNodeWithText("Simular muchas sesiones…").performClick()
         compose.onNodeWithText("Ejecutar").performClick()
-        waitText("Retorno observado por unidad apostada", 60_000)
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Retorno exacto de la regla"))
+        waitText("Sesiones con ganancia", 60_000)
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Sesiones con ganancia", substring = true))
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/simulator_mass_results.png")
-        compose.onNode(hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasContentDescription("Histograma del resultado neto por sesión"))
+        compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Histograma del resultado neto por sesión"))
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/simulator_mass_histogram.png")
+        // Modo avanzado: mismos datos, más indicadores y gráficos (sin recalcular).
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Avanzado"))
+        compose.onAllNodes(hasText("Avanzado"))[0].performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Retorno teórico frente a observado"))
+        compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Distribución acumulada del resultado por sesión"))
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/simulator_mass_advanced.png")
     }
 
     @Test
@@ -79,8 +95,8 @@ class SimulatorFlowTest {
         compose.onNodeWithText("Simular").performScrollTo().performClick()
         waitText("Apuesta plana del paño del editor")
         compose.onNodeWithText("Ejecutar").performClick()
-        waitText("Valor p de χ²", 60_000)
-        compose.onNode(hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasContentDescription("Frecuencia observada por casilla"))
+        waitText("Frecuencia por color", 60_000)
+        compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Frecuencia observada por casilla"))
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/simulator_frequencies.png")
     }
 }

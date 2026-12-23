@@ -192,7 +192,7 @@ public object StatsReports {
             Indicator("expected_net", "Resultado esperado (exacto)", B, StatValue.Amount(expected), "Lo apostado multiplicado por el valor esperado de la regla."),
             Indicator("win_streak", "Racha máxima de rondas ganadas", B, StatValue.Count(r.longestWinStreak.toLong())),
             Indicator("loss_streak", "Racha máxima de rondas perdidas", B, StatValue.Count(r.longestLossStreak.toLong())),
-            Indicator("stop_reason", "Motivo de fin", B, StatValue.Text(r.stopReason.displayName)),
+            Indicator("stop_reason", "Motivo de fin", B, StatValue.Text(if (a.finished) r.stopReason.displayName else "Sesión en curso")),
             // ---- avanzado
             Indicator("gross_profit", "Beneficio bruto (rondas ganadoras)", A, amount(r.grossProfit)),
             Indicator("gross_loss", "Pérdida bruta (rondas perdedoras)", A, amount(r.grossLoss)),

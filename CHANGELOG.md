@@ -1,5 +1,25 @@
 # Registro de cambios
 
+## [0.5.0] — Fase 5: estadísticas — 2026-12-23
+
+### Añadido
+- `core-statistics`: `DecimatedSeries` (reducción de series con envolvente mínimo–máximo) y `RunLengthHistogram`.
+- `core-simulation`: `StatsReport` con indicadores de nivel Básico/Avanzado para sesiones masivas y para una sesión
+  (beneficio y pérdida brutos, VE exacto, varianza, desviación, retornos, capitales extremos, apuestas máxima y media,
+  drawdown máximo y medio, mediana y percentiles, frecuencias de agotamiento/límite/objetivo con Wilson,
+  supervivencia, factor de beneficio, IC y error de estimación, teórico frente a observado, capital requerido
+  observado) y notas sobre sus limitaciones; `SessionAnalysis`/`SessionTracker` (series ronda a ronda);
+  `StrategyComparison` (2 a 16 estrategias, comparación controlada); rachas de color en tiradas masivas.
+- App 0.5.0: selector Básico/Avanzado (en cada vista y en Configuración); módulo Estadísticas (sesión detallada,
+  sesiones masivas con filtro por motivo de fin, tiradas); gráficos con selección de valores y zoom; comparador con
+  orden y filtro por indicador y gráfico comparativo con intervalos.
+- Ruleta 2D: Automático/Pausar/Continuar/Finalizar, velocidad configurable, paño con la apuesta jugada y el número y
+  las apuestas ganadoras resaltados, estado de la progresión y estadísticas en vivo de la sesión.
+- Tiempo restante estimado en sesiones masivas, tiradas masivas y comparador.
+
+### Cambiado
+- `SessionResult` incluye beneficio bruto, pérdida bruta y apostado por distribución.
+
 ## [0.4.0] — Fase 4: simulación — 2026-12-23
 
 ### Añadido

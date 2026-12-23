@@ -18,6 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.castrolabs.kbrl.app.comparator.ComparatorScreen
+import com.castrolabs.kbrl.app.comparator.ComparatorViewModel
 import com.castrolabs.kbrl.app.editor.EditorScreen
 import com.castrolabs.kbrl.app.editor.EditorViewModel
 import com.castrolabs.kbrl.app.home.HomeScreen
@@ -28,6 +30,7 @@ import com.castrolabs.kbrl.app.library.StrategyDetailScreen
 import com.castrolabs.kbrl.app.settings.SettingsScreen
 import com.castrolabs.kbrl.app.simulator.SimulatorScreen
 import com.castrolabs.kbrl.app.simulator.SimulatorViewModel
+import com.castrolabs.kbrl.app.stats.StatisticsScreen
 import com.castrolabs.kbrl.app.strategies.StrategiesViewModel
 import com.castrolabs.kbrl.app.strategies.StrategyEditorScreen
 import com.castrolabs.kbrl.app.ui.KbrlTheme
@@ -40,7 +43,7 @@ enum class Screen { HOME, LIBRARY, STRATEGY, STRATEGY_EDITOR, EDITOR, SIMULATOR,
 private const val MAX_IMPORT_BYTES = 2_000_000
 
 @Composable
-fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, simVm: SimulatorViewModel, versionName: String) {
+fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, simVm: SimulatorViewModel, cmpVm: ComparatorViewModel, versionName: String) {
     val settings by vm.settingsRepository.settings.collectAsStateWithLifecycle()
     val sstate by svm.state.collectAsStateWithLifecycle()
     val editorState by vm.state.collectAsStateWithLifecycle()
@@ -90,12 +93,23 @@ fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, simVm: SimulatorViewM
                 screen = back
             }
             val home = { screen = Screen.HOME }
+            val setStatsMode: (Boolean) -> Unit = { adv -> vm.settingsRepository.update { it.copy(statsAdvanced = adv) } }
             when (screen) {
                 Screen.HOME -> HomeScreen(onOpen = { simulatorTab = 0; simulatorBack = Screen.HOME; screen = it })
                 Screen.EDITOR -> EditorScreen(vm, settings, onBack = home, onSimulate = { simulatorTab = 2; simulatorBack = Screen.EDITOR; screen = Screen.SIMULATOR })
                 Screen.SIMULATOR -> SimulatorScreen(
                     vm = simVm, rules = editorState.rules, layout = editorState.layout, strategies = svm.library + sstate.user,
                     currency = settings.currency, animations = settings.animations, onBack = { screen = simulatorBack }, initialTab = simulatorTab,
+                    statsAdvanced = settings.statsAdvanced, onStatsMode = setStatsMode, spinMillis = settings.spinSpeed.millis, tableStyle = settings.tableStyle,
+                )
+                Screen.STATISTICS -> StatisticsScreen(
+                    vm = simVm, rules = editorState.rules, strategies = svm.library + sstate.user, currency = settings.currency,
+                    advanced = settings.statsAdvanced, onStatsMode = setStatsMode,
+                    onOpenSimulator = { simulatorTab = it; simulatorBack = Screen.STATISTICS; screen = Screen.SIMULATOR }, onBack = home,
+                )
+                Screen.COMPARATOR -> ComparatorScreen(
+                    vm = cmpVm, rules = editorState.rules, strategies = svm.library + sstate.user, currency = settings.currency,
+                    advanced = settings.statsAdvanced, onStatsMode = setStatsMode, onBack = home,
                 )
                 Screen.LIBRARY -> LibraryScreen(
                     library = svm.library, user = sstate.user, onBack = home,
