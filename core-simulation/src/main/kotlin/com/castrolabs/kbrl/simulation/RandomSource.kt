@@ -100,4 +100,15 @@ public class Xoshiro256StarStar private constructor(private val s: LongArray) : 
 public object Seeds {
     /** Semilla automática a partir de una fuente criptográfica del sistema. */
     public fun automatic(): Long = java.security.SecureRandom().nextLong()
+
+    /**
+     * Semilla de la sesión [index] de un experimento con semilla maestra [master]: finalizador de SplitMix64 sobre
+     * master + (index + 1)·φ. Determinista e independiente del orden o del número de hilos (decisión D-032).
+     */
+    public fun derive(master: Long, index: Long): Long {
+        var z = master + (index + 1) * -7046029254386353131L // 0x9E3779B97F4A7C15
+        z = (z xor (z ushr 30)) * -4658895280553007687L
+        z = (z xor (z ushr 27)) * -7723592293110705685L
+        return z xor (z ushr 31)
+    }
 }

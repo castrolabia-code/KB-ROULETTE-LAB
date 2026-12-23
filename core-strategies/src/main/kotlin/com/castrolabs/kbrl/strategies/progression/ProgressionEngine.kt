@@ -120,10 +120,16 @@ public object ProgressionEngine {
         return StakeDecision(units, value, capped, stop)
     }
 
+    /**
+     * Importe = multiplicador × unidad base, redondeado UNA sola vez al múltiplo de [ProgressionContext.stakeStep]
+     * según [mode]. Aritmética entera exacta (Long con control de desbordamiento; BigInteger si no cabe).
+     */
     private fun toMoney(units: Rational, ctx: ProgressionContext, mode: RoundingMode): Money {
-        val exact = units * ctx.baseUnit.toRational()
-        val bd = exact.toBigDecimal().setScale(Money.SCALE_DIGITS, RoundingMode.HALF_EVEN)
-        val rounded = Money.of(bd).roundToStep(ctx.stakeStep, mode)
+        val num = units.numerator * BigInteger.valueOf(ctx.baseUnit.micros)
+        val den = units.denominator * BigInteger.valueOf(ctx.stakeStep.micros)
+        val q = java.math.BigDecimal(num).divide(java.math.BigDecimal(den), 0, mode).toBigInteger()
+        if (q.bitLength() > 62) throw ArithmeticException("Importe fuera de rango")
+        val rounded = Money(Math.multiplyExact(q.toLong(), ctx.stakeStep.micros))
         return if (rounded.isPositive) rounded else ctx.stakeStep
     }
 

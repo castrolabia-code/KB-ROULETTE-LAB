@@ -8,6 +8,7 @@ import com.castrolabs.kbrl.roulette.ImprisonedBet
 import com.castrolabs.kbrl.roulette.Pocket
 import com.castrolabs.kbrl.roulette.RouletteRules
 import com.castrolabs.kbrl.roulette.SpinResolver
+import com.castrolabs.kbrl.roulette.ZeroRule
 import com.castrolabs.kbrl.strategies.CapitalPolicy
 import com.castrolabs.kbrl.strategies.ChipDistribution
 import com.castrolabs.kbrl.strategies.StopReason
@@ -46,6 +47,7 @@ public data class RoundRecord(
     val staked: Money,
     val net: Money,
     val bankrollAfter: Money,
+    /** null si la sesión terminó antes de resolver las fichas en prisión. */
     val outcome: RoundOutcome?,
 )
 
@@ -74,8 +76,40 @@ public data class SessionResult(
     val net: Money get() = finalBankroll - initialBankroll
 }
 
+/** Próximo paso de una sesión en vivo. */
+public sealed interface NextStep {
+    /** Apuesta decidida ANTES de conocer la tirada. */
+    public class Bet(
+        public val distributionIndex: Int,
+        public val distribution: ChipDistribution,
+        public val unitValue: Money,
+        public val units: Rational,
+        public val staked: Money,
+        public val capped: Boolean,
+        private val catalog: BetCatalog,
+    ) : NextStep {
+        public val layout: BetLayout by lazy { BetLayout.of(distribution.legs.map { catalog.require(it.spotId) to unitValue * it.units }) }
+    }
+
+    /** Giro sin apuesta nueva para resolver fichas en prisión. */
+    public class PrisonSpin(public val prisoners: List<ImprisonedBet>) : NextStep
+
+    public class Finished(public val result: SessionResult) : NextStep
+}
+
+/** Informe de un giro aplicado a una sesión en vivo. */
+public data class SpinReport(
+    val pocket: Pocket,
+    val newlyStaked: Money,
+    val grossReturn: Money,
+    val bankrollAfter: Money,
+    val prisonersAfter: List<ImprisonedBet>,
+    /** Registro de la ronda si este giro la completó. */
+    val completedRound: RoundRecord?,
+)
+
 /**
- * Ejecuta una sesión de una estrategia (A + B + C) sobre una fuente de tiradas.
+ * Ejecuta sesiones de una estrategia (A + B + C).
  *
  * Semántica (decisión D-024): una ronda = colocar la apuesta, girar y, si quedan fichas en prisión, seguir girando
  * sin apuestas nuevas hasta resolverlas. Cada giro cuenta como tirada. La progresión recibe el resultado NETO de la
@@ -85,6 +119,8 @@ public class SessionRunner(
     private val rules: RouletteRules,
     private val strategy: StrategyDefinition,
     private val traceLimit: Int = 0,
+    /** Camino rápido sin asignaciones (reglas sin En Prison). Desactivarlo solo para verificar que coincide con el lento. */
+    private val useFastPath: Boolean = true,
 ) {
     private val resolver = SpinResolver(rules)
     private val catalog = BetCatalog.of(rules)
@@ -102,176 +138,252 @@ public class SessionRunner(
         for (d in strategy.distributions) d.toLayout(session.baseUnit, catalog)
     }
 
-    /** Beneficio neto mínimo de un acierto con 1 unidad base por pata, expresado en unidades base. */
-    private val winNetPerUnit: List<Rational> = strategy.distributions.map { StrategyCards.minWinNetPerUnit(it, rules) }
+    private val dists = strategy.distributions
+    private val winNetPerUnit: List<Rational> = dists.map { StrategyCards.minWinNetPerUnit(it, rules) }
+    private val totalUnits = LongArray(dists.size) { dists[it].totalUnits }
+    private val minLegUnits = LongArray(dists.size) { i -> dists[i].legs.minOf { it.units } }
+    private val maxInsideLegUnits = LongArray(dists.size) { i -> dists[i].legs.filter { !catalog.require(it.spotId).type.isOutside }.maxOfOrNull { it.units } ?: 0L }
+    private val maxOutsideLegUnits = LongArray(dists.size) { i -> dists[i].legs.filter { catalog.require(it.spotId).type.isOutside }.maxOfOrNull { it.units } ?: 0L }
 
-    private sealed interface Plan {
-        data class Bet(val unitValue: Money, val units: Rational, val capped: Boolean) : Plan
-        data class Fail(val reason: StopReason) : Plan
+    /**
+     * Camino rápido (sin estado de prisión): devolución bruta por casilla, en medias unidades, para 1 unidad base por pata.
+     * La devolución es lineal en el valor de la unidad, así que gross = valor × g2 / 2 de forma exacta.
+     */
+    private val grossHalfUnits: Array<IntArray>? = if (!useFastPath || rules.zeroRule is ZeroRule.EnPrison) null else Array(dists.size) { i ->
+        val layout = dists[i].toLayout(Money.ofUnits(2), catalog) // 2 unidades: la mitad (La Partage) sigue siendo entera
+        IntArray(Pocket.DOUBLE_ZERO_INDEX + 1) { idx ->
+            if (!rules.wheel.contains(Pocket(idx))) 0 else {
+                val g = resolver.resolve(layout, Pocket(idx)).grossReturn.micros
+                require(g % Money.SCALE == 0L)
+                Math.toIntExact(g / Money.SCALE) // = medias unidades para 1 unidad base
+            }
+        }
     }
 
-    private fun legAmounts(d: ChipDistribution, unitValue: Money) = d.legs.map { catalog.require(it.spotId) to unitValue * it.units }
+    private class Plan(val unitValue: Money, val units: Rational, val capped: Boolean, val state: ProgressionState)
+
+    private fun exceedsMax(i: Int, unitValue: Money): Boolean = try {
+        val l = session.limits
+        val mi = l.maxInsidePerSpot
+        val mo = l.maxOutsidePerSpot
+        val mt = l.maxTotalPerSpin
+        (mi != null && maxInsideLegUnits[i] > 0 && unitValue * maxInsideLegUnits[i] > mi) ||
+            (mo != null && maxOutsideLegUnits[i] > 0 && unitValue * maxOutsideLegUnits[i] > mo) ||
+            (mt != null && unitValue * totalUnits[i] > mt)
+    } catch (_: ArithmeticException) { true }
 
     /** Mayor valor por unidad que respeta los máximos de mesa, redondeado hacia abajo al paso. */
-    private fun maxAllowedUnitValue(d: ChipDistribution): Money? {
-        var best: Long? = null
+    private fun maxAllowedUnitValue(i: Int): Money? {
         val l = session.limits
-        for (leg in d.legs) {
-            val max = (if (catalog.require(leg.spotId).type.isOutside) l.maxOutsidePerSpot else l.maxInsidePerSpot) ?: continue
-            val v = max.micros / leg.units
-            best = if (best == null) v else minOf(best, v)
-        }
-        l.maxTotalPerSpin?.let { val v = it.micros / d.totalUnits; best = if (best == null) v else minOf(best!!, v) }
-        return best?.let { Money(it - it % session.stakeStep.micros) }
+        var best = Long.MAX_VALUE
+        l.maxInsidePerSpot?.let { if (maxInsideLegUnits[i] > 0) best = minOf(best, it.micros / maxInsideLegUnits[i]) }
+        l.maxOutsidePerSpot?.let { if (maxOutsideLegUnits[i] > 0) best = minOf(best, it.micros / maxOutsideLegUnits[i]) }
+        l.maxTotalPerSpin?.let { best = minOf(best, it.micros / totalUnits[i]) }
+        return if (best == Long.MAX_VALUE) null else Money(best - best % session.stakeStep.micros)
     }
 
-    private fun violatesMax(d: ChipDistribution, unitValue: Money): Boolean = try { exceedsMax(d, unitValue) } catch (_: ArithmeticException) { true }
-
-    private fun exceedsMax(d: ChipDistribution, unitValue: Money): Boolean {
-        val l = session.limits
-        for ((spot, amount) in legAmounts(d, unitValue)) {
-            val max = if (spot.type.isOutside) l.maxOutsidePerSpot else l.maxInsidePerSpot
-            if (max != null && amount > max) return true
-        }
-        val maxTotal = l.maxTotalPerSpin
-        return maxTotal != null && unitValue * d.totalUnits > maxTotal
-    }
-
-    private fun violatesMin(d: ChipDistribution, unitValue: Money): Boolean =
-        d.legs.any { unitValue * it.units < session.limits.minPerSpot }
-
-    private fun plan(state: ProgressionState, bankroll: Money, allowReset: Boolean): Pair<Plan, ProgressionState> {
-        val d = strategy.distributions[state.distributionIndex]
-        val ctx = ProgressionContext(session.baseUnit, session.stakeStep, bankroll, winNetPerUnit[state.distributionIndex])
-        // Un importe que no cabe en el rango monetario supera cualquier capital representable.
+    /** Planifica la apuesta; devuelve el motivo de fin si no se puede apostar. */
+    private fun plan(state: ProgressionState, bankroll: Money, allowReset: Boolean): Any {
+        val i = state.distributionIndex
+        val ctx = ProgressionContext(session.baseUnit, session.stakeStep, bankroll, winNetPerUnit[i])
         val dec = try { ProgressionEngine.decide(program, state, ctx) } catch (_: ArithmeticException) {
             return capitalFailure(state, bankroll, allowReset)
         }
-        if (dec.stop) return Plan.Fail(StopReason.STRATEGY_STOP) to state
+        if (dec.stop) return StopReason.STRATEGY_STOP
         var unitValue = dec.unitValue
         var capped = dec.capped
-        if (violatesMax(d, unitValue)) {
+        if (exceedsMax(i, unitValue)) {
             when (session.onTableLimit) {
-                TableLimitPolicy.STOP -> return Plan.Fail(StopReason.TABLE_LIMIT) to state
+                TableLimitPolicy.STOP -> return StopReason.TABLE_LIMIT
                 TableLimitPolicy.CAP_AT_LIMIT -> {
-                    unitValue = maxAllowedUnitValue(d) ?: return Plan.Fail(StopReason.TABLE_LIMIT) to state
+                    unitValue = maxAllowedUnitValue(i) ?: return StopReason.TABLE_LIMIT
                     capped = true
                 }
                 TableLimitPolicy.RESET_PROGRESSION ->
-                    return if (allowReset) plan(ProgressionEngine.resetForPolicy(program, state), bankroll, false)
-                    else Plan.Fail(StopReason.TABLE_LIMIT) to state
+                    return if (allowReset) plan(ProgressionEngine.resetForPolicy(program, state), bankroll, false) else StopReason.TABLE_LIMIT
             }
         }
-        if (!unitValue.isPositive || violatesMin(d, unitValue)) return Plan.Fail(StopReason.TABLE_LIMIT) to state
-        val cost = try { unitValue * d.totalUnits } catch (_: ArithmeticException) { return capitalFailure(state, bankroll, allowReset) }
+        if (!unitValue.isPositive || unitValue * minLegUnits[i] < session.limits.minPerSpot) return StopReason.TABLE_LIMIT
+        val cost = try { unitValue * totalUnits[i] } catch (_: ArithmeticException) { return capitalFailure(state, bankroll, allowReset) }
         if (cost > bankroll) return capitalFailure(state, bankroll, allowReset)
-        val units = unitValue.toRational() / session.baseUnit.toRational()
-        return Plan.Bet(unitValue, units, capped) to state
+        return Plan(unitValue, unitValue.toRational() / session.baseUnit.toRational(), capped, state)
     }
 
-    private fun capitalFailure(state: ProgressionState, bankroll: Money, allowReset: Boolean): Pair<Plan, ProgressionState> =
+    private fun capitalFailure(state: ProgressionState, bankroll: Money, allowReset: Boolean): Any =
         when (session.onInsufficientCapital) {
-            CapitalPolicy.STOP -> Plan.Fail(StopReason.INSUFFICIENT_CAPITAL) to state
+            CapitalPolicy.STOP -> StopReason.INSUFFICIENT_CAPITAL
             CapitalPolicy.RESET_PROGRESSION ->
-                if (allowReset) plan(ProgressionEngine.resetForPolicy(program, state), bankroll, false)
-                else Plan.Fail(StopReason.INSUFFICIENT_CAPITAL) to state
+                if (allowReset) plan(ProgressionEngine.resetForPolicy(program, state), bankroll, false) else StopReason.INSUFFICIENT_CAPITAL
         }
 
-    /** Ejecuta la sesión. [stopRequested] se consulta antes de cada ronda (cancelación y pausa). */
-    public fun run(source: SpinSource, stopRequested: () -> Boolean = { false }): SessionResult {
-        var state = ProgressionEngine.initial(program)
-        var bankroll = session.initialBankroll
-        var peak = bankroll
-        var lowest = bankroll
-        var maxDd = Money.ZERO
-        var maxStake = Money.ZERO
-        var totalStaked = Money.ZERO
-        var spins = 0L
-        var rounds = 0L
-        var wins = 0L
-        var losses = 0L
-        var pushes = 0L
-        var longestWin = 0
-        var longestLoss = 0
-        var winRun = 0
-        var lossRun = 0
-        var capped = 0L
-        var held = Money.ZERO
-        val trace = ArrayList<RoundRecord>(minOf(traceLimit, 4096))
+    /** Sesión paso a paso: [LiveSession.next] decide la apuesta; [LiveSession.spin] aplica la tirada. */
+    public fun start(): LiveSession = LiveSession()
 
-        fun finish(reason: StopReason) = SessionResult(
-            reason, spins, rounds, session.initialBankroll, bankroll, held, peak, lowest, maxDd, maxStake, totalStaked,
-            wins, losses, pushes, longestWin, longestLoss, state.cycles, capped, trace,
-        )
+    public inner class LiveSession internal constructor() {
+        private var state = ProgressionEngine.initial(program)
+        public var bankroll: Money = session.initialBankroll
+            private set
+        private var peak = bankroll
+        private var lowest = bankroll
+        private var maxDd = Money.ZERO
+        private var maxStake = Money.ZERO
+        private var totalStaked = Money.ZERO
+        public var spins: Long = 0L
+            private set
+        public var rounds: Long = 0L
+            private set
+        private var wins = 0L
+        private var losses = 0L
+        private var pushes = 0L
+        private var longestWin = 0
+        private var longestLoss = 0
+        private var winRun = 0
+        private var lossRun = 0
+        private var capped = 0L
+        private val trace = ArrayList<RoundRecord>(minOf(traceLimit, 4096))
+        private var finished: SessionResult? = null
 
-        while (true) {
-            if (stopRequested()) return finish(StopReason.MANUAL_STOP)
-            if (maxRounds != null && rounds >= maxRounds) return finish(StopReason.ROUND_LIMIT)
-            if (maxSpins != null && spins >= maxSpins) return finish(StopReason.SPIN_LIMIT)
-            val d = strategy.distributions[state.distributionIndex]
-            if (session.baseUnit * d.totalUnits > bankroll) return finish(StopReason.RUIN)
+        // Ronda en curso
+        private var pending: NextStep.Bet? = null
+        private var inRound = false
+        private var roundBet: NextStep.Bet? = null
+        private var roundStart = Money.ZERO
+        private var roundPockets: ArrayList<Pocket>? = null
+        private var prisoners: List<ImprisonedBet> = emptyList()
 
-            val (p, planned) = plan(state, bankroll, allowReset = true)
-            state = planned
-            val bet = when (p) {
-                is Plan.Fail -> return finish(p.reason)
-                is Plan.Bet -> p
+        public val progressionState: ProgressionState get() = state
+        public val prisonersPending: List<ImprisonedBet> get() = prisoners
+        public val result: SessionResult? get() = finished
+
+        /** Verdadero si no hay una ronda en curso (ninguna ficha en prisión pendiente). */
+        public val betweenRounds: Boolean get() = !inRound
+
+        /** Decide el próximo paso. [stopRequested] solo se atiende entre rondas (nunca con fichas en prisión). */
+        public fun next(stopRequested: Boolean = false): NextStep {
+            finished?.let { return NextStep.Finished(it) }
+            if (inRound) {
+                if (maxSpins != null && spins >= maxSpins) return NextStep.Finished(finish(StopReason.SPIN_LIMIT))
+                return NextStep.PrisonSpin(prisoners)
             }
-            val distIndex = state.distributionIndex
-            val layout = BetLayout.of(legAmounts(d, bet.unitValue))
-            val before = bankroll
-            bankroll -= layout.totalStaked
-            totalStaked += layout.totalStaked
-            if (layout.totalStaked > maxStake) maxStake = layout.totalStaked
-            if (bet.capped) capped++
+            pending?.let { return it }
+            if (stopRequested) return NextStep.Finished(finish(StopReason.MANUAL_STOP))
+            if (maxRounds != null && rounds >= maxRounds) return NextStep.Finished(finish(StopReason.ROUND_LIMIT))
+            if (maxSpins != null && spins >= maxSpins) return NextStep.Finished(finish(StopReason.SPIN_LIMIT))
+            val i = state.distributionIndex
+            if (session.baseUnit * totalUnits[i] > bankroll) return NextStep.Finished(finish(StopReason.RUIN))
+            return when (val p = plan(state, bankroll, allowReset = true)) {
+                is StopReason -> NextStep.Finished(finish(p))
+                is Plan -> {
+                    state = p.state
+                    val d = state.distributionIndex
+                    NextStep.Bet(d, dists[d], p.unitValue, p.units, p.unitValue * totalUnits[d], p.capped, catalog).also { pending = it }
+                }
+                else -> error("plan")
+            }
+        }
 
-            val pockets = ArrayList<Pocket>(2)
-            var prisoners: List<ImprisonedBet> = emptyList()
-            var current = layout
-            var interrupted: StopReason? = null
-            do {
-                if (pockets.isNotEmpty() && maxSpins != null && spins >= maxSpins) { interrupted = StopReason.SPIN_LIMIT; break }
-                val pocket = source.next() ?: run { interrupted = StopReason.SEQUENCE_EXHAUSTED; null } ?: break
-                val res = resolver.resolve(current, pocket, prisoners)
-                spins++
-                pockets += pocket
-                bankroll += res.grossReturn
+        /** Aplica una tirada. Requiere haber llamado a [next] y que no haya terminado. */
+        public fun spin(pocket: Pocket): SpinReport {
+            check(finished == null) { "La sesión terminó" }
+            require(rules.wheel.contains(pocket)) { "La casilla $pocket no existe en ${rules.displayName}" }
+            var staked = Money.ZERO
+            val gross: Money
+            if (!inRound) {
+                val bet = checkNotNull(pending) { "Llame a next() antes de girar" }
+                pending = null
+                inRound = true
+                roundBet = bet
+                roundStart = bankroll
+                roundPockets = if (traceLimit > trace.size) ArrayList(2) else null
+                staked = bet.staked
+                bankroll -= staked
+                totalStaked += staked
+                if (staked > maxStake) maxStake = staked
+                if (bet.capped) capped++
+                val g2 = grossHalfUnits
+                if (g2 != null && bet.unitValue.micros % 2L == 0L) {
+                    gross = Money(Math.multiplyExact(bet.unitValue.micros / 2L, g2[bet.distributionIndex][pocket.index].toLong()))
+                    prisoners = emptyList()
+                } else {
+                    val res = resolver.resolve(bet.layout, pocket, emptyList())
+                    gross = res.grossReturn
+                    prisoners = res.imprisoned
+                }
+            } else {
+                val res = resolver.resolve(BetLayout.EMPTY, pocket, prisoners)
+                gross = res.grossReturn
                 prisoners = res.imprisoned
-                current = BetLayout.EMPTY
-            } while (prisoners.isNotEmpty())
-
-            if (interrupted != null) {
-                held = prisoners.fold(Money.ZERO) { a, b -> a + b.amount }
-                if (pockets.isEmpty()) { bankroll = before; totalStaked -= layout.totalStaked } // la apuesta no llegó a jugarse
-                else rounds++
-                if (bankroll > peak) peak = bankroll
-                if (bankroll < lowest) lowest = bankroll
-                if (peak - bankroll > maxDd) maxDd = peak - bankroll
-                if (traceLimit > trace.size && pockets.isNotEmpty())
-                    trace += RoundRecord(rounds, pockets, distIndex, bet.units, bet.unitValue, layout.totalStaked, bankroll - before, bankroll, null)
-                return finish(interrupted)
             }
+            spins++
+            roundPockets?.add(pocket)
+            bankroll += gross
+            var record: RoundRecord? = null
+            if (prisoners.isEmpty()) record = completeRound()
+            return SpinReport(pocket, staked, gross, bankroll, prisoners, record)
+        }
 
+        private fun completeRound(): RoundRecord? {
+            val bet = roundBet!!
+            inRound = false
             rounds++
-            val net = bankroll - before
+            val net = bankroll - roundStart
             val outcome = when { net.isPositive -> RoundOutcome.WIN; net.isNegative -> RoundOutcome.LOSS; else -> RoundOutcome.PUSH }
             when (outcome) {
                 RoundOutcome.WIN -> { wins++; winRun++; lossRun = 0 }
                 RoundOutcome.LOSS -> { losses++; lossRun++; winRun = 0 }
                 RoundOutcome.PUSH -> { pushes++; winRun = 0; lossRun = 0 }
             }
-            state = ProgressionEngine.update(program, state, outcome, net, bet.units, session.baseUnit, strategy.distributions.size)
-            longestWin = maxOf(longestWin, winRun)
-            longestLoss = maxOf(longestLoss, lossRun)
+            state = ProgressionEngine.update(program, state, outcome, net, bet.units, session.baseUnit, dists.size)
+            if (winRun > longestWin) longestWin = winRun
+            if (lossRun > longestLoss) longestLoss = lossRun
+            trackExtremes()
+            val record = roundPockets?.let { RoundRecord(rounds, it, bet.distributionIndex, bet.units, bet.unitValue, bet.staked, net, bankroll, outcome) }
+            record?.let { trace += it }
+            roundBet = null
+            roundPockets = null
+            if (state.stopRequested) finish(StopReason.STRATEGY_STOP)
+            else if (targetProfit != null && bankroll - session.initialBankroll >= targetProfit) finish(StopReason.TARGET_REACHED)
+            else if (stopLoss != null && session.initialBankroll - bankroll >= stopLoss) finish(StopReason.STOP_LOSS)
+            return record
+        }
+
+        private fun trackExtremes() {
             if (bankroll > peak) peak = bankroll
             if (bankroll < lowest) lowest = bankroll
             if (peak - bankroll > maxDd) maxDd = peak - bankroll
-            if (traceLimit > trace.size)
-                trace += RoundRecord(rounds, pockets, distIndex, bet.units, bet.unitValue, layout.totalStaked, net, bankroll, outcome)
+        }
 
-            if (state.stopRequested) return finish(StopReason.STRATEGY_STOP)
-            if (targetProfit != null && bankroll - session.initialBankroll >= targetProfit) return finish(StopReason.TARGET_REACHED)
-            if (stopLoss != null && session.initialBankroll - bankroll >= stopLoss) return finish(StopReason.STOP_LOSS)
+        /** Termina la sesión. Una ronda cortada con fichas en prisión cuenta como ronda y su retenido se informa aparte. */
+        public fun finish(reason: StopReason): SessionResult {
+            finished?.let { return it }
+            pending = null
+            var held = Money.ZERO
+            if (inRound) {
+                held = prisoners.fold(Money.ZERO) { a, b -> a + b.amount }
+                rounds++
+                trackExtremes()
+                val bet = roundBet!!
+                roundPockets?.let { trace += RoundRecord(rounds, it, bet.distributionIndex, bet.units, bet.unitValue, bet.staked, bankroll - roundStart, bankroll, null) }
+                inRound = false
+            }
+            return SessionResult(
+                reason, spins, rounds, session.initialBankroll, bankroll, held, peak, lowest, maxDd, maxStake, totalStaked,
+                wins, losses, pushes, longestWin, longestLoss, state.cycles, capped, trace.toList(),
+            ).also { finished = it }
+        }
+    }
+
+    /** Ejecuta la sesión completa. [stopRequested] se consulta antes de cada ronda (cancelación y pausa). */
+    public fun run(source: SpinSource, stopRequested: () -> Boolean = { false }): SessionResult {
+        val s = start()
+        while (true) {
+            when (val step = s.next(s.betweenRounds && stopRequested())) {
+                is NextStep.Finished -> return step.result
+                else -> {
+                    val pocket = source.next() ?: return s.finish(StopReason.SEQUENCE_EXHAUSTED)
+                    s.spin(pocket)
+                }
+            }
         }
     }
 }
