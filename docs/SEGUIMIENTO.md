@@ -1,6 +1,6 @@
 # Documento de seguimiento — KB ROULETTE LAB
 
-Última actualización: 2026-12-23 (Fase 5) · App 0.5.0 · Versión del motor: `1.0.0` · Generador: `xoshiro256**-1.0/splitmix64-seed/lemire-bounded/v1`
+Última actualización: 2026-12-24 (Fase 6) · App 0.6.0 · Versión del motor: `1.0.0` · Generador: `xoshiro256**-1.0/splitmix64-seed/lemire-bounded/v1`
 
 ## Estado por fase
 
@@ -11,7 +11,7 @@
 | 3. Estrategias | Motor declarativo de progresiones, editor universal, biblioteca de 50 entradas | **Completada**: motor de progresiones, reglas de sesión, ejecutor de sesiones, 50 entradas con ficha, editor A+B+C, JSON de estrategias |
 | 4. Simulación | Ruleta 2D, simulación masiva, sesiones con capital y límites | **Completada**: sesión paso a paso, ruleta 2D con estrategia en vivo, sesiones masivas por bloques (pausa, reanudación, cancelación, varios hilos con resultado idéntico), tiradas masivas con χ² y contraste exacto. Falta medir en dispositivo físico |
 | 5. Estadísticas | Modos Básico y Avanzado, gráficos, comparador | **Completada**: informe único de indicadores con nivel Básico/Avanzado (sesión y sesiones masivas), gráficos (capital, apuestas, beneficio/pérdida por ronda, drawdown, rachas, histograma, distribución acumulada, máximas pérdidas, frecuencias por número y color, rachas de color, teórico frente a observado, comparación con intervalos), módulo Estadísticas, comparador de 2 a 16 estrategias con secuencia común, orden y filtro. Además: modo automático, velocidad, paño con apuesta y ganadoras resaltadas y estado de la progresión en la ruleta 2D (huecos de §12) y tiempo restante estimado (§13). Exportación de gráficos: Fase 7 |
-| 6. Investigación | Frecuencias, rachas, datos históricos, sesgos | Pendiente |
+| 6. Investigación | Frecuencias, rachas, datos históricos, sesgos | **Completada**: laboratorio con conjuntos históricos/simulados separados, frecuencias (número, color, paridad, mitades, docenas, columnas, sectores) con Wilson y χ², rachas (color, paridad, mitades, ganar/perder de la apuesta del editor) con Wald–Wolfowitz, retrasos, transiciones, autocorrelaciones con Ljung–Box, comparación de tramos, estudio de sesgos con exploración/validación, máquina del tiempo, pruebas de resistencia, perfiles de rueda, laboratorio de sensibilidad y detector de falsas estrategias |
 | 7. Almacenamiento y exportaciones | Room, historial, CSV/JSON/PDF/PNG | Iniciada: importación de secuencias, formato `LayoutCodec` y guardado local provisional de distribuciones |
 | 8. Validación | Pruebas funcionales, de interfaz y de rendimiento en dispositivos | Pendiente |
 | 9. Distribución | APK de depuración, APK firmada, AAB, pipeline | Iniciada: CI compila APK de depuración (artefacto) y de distribución sin firmar |
@@ -42,7 +42,7 @@
 | 20 | Recuperación de experimentos | ⏳ Fase 7 (instantánea del generador ya probada) | `RandomTest` |
 | 21 | Cancelación y pausa | ✅ Detención manual de una sesión; un bloque cancelado se descarta y al repetirlo el resultado es idéntico al de una ejecución sin interrupciones; pausa entre bloques; cancelación de tiradas masivas | `SessionRunnerTest`, `MassSimulationTest`, `SimulatorFlowTest` |
 
-Resultados de la última ejecución: **137 pruebas, 0 fallos** (`./gradlew check` y pruebas de interfaz, JDK 21): 120 del
+Resultados de la última ejecución: **148 pruebas, 0 fallos** (`./gradlew check` y pruebas de interfaz, JDK 21): 120 del
 núcleo y 17 de interfaz Android (Robolectric: paño, biblioteca, ficha, editor de estrategias, ruleta 2D con modo
 automático y finalización, sesiones masivas en Básico y Avanzado, tiradas masivas, estadísticas de una sesión,
 comparador de 10 estrategias en teléfono y tableta, capturas).
@@ -78,8 +78,8 @@ unos minutos en un núcleo; en un teléfono cabe esperar bastante menos, pendien
 
 | Variante | Tamaño |
 |---|---|
-| APK de depuración | 12,2 MB |
-| APK de distribución (R8, sin firmar) | 1,7 MB |
+| APK de depuración | 12,4 MB |
+| APK de distribución (R8, sin firmar) | 1,8 MB |
 
 ## Pendientes y limitaciones conocidas
 
@@ -105,3 +105,8 @@ unos minutos en un núcleo; en un teléfono cabe esperar bastante menos, pendien
   (se informa con un error explícito, no con un valor aproximado silencioso).
 - Las posiciones americanas 0-2, 00-2 y el trío 0-00-2 dependen del casino: falta una opción para desactivarlas.
 - Las reglas La Partage/En Prison se aplican a 0 y 00 por igual si se configuran sobre doble cero.
+
+### Pendiente para la Fase 7
+- Importación con fechas e identificador de rueda (TXT/CSV/JSON) y exportaciones PDF/PNG (sección 21).
+- Migrar conjuntos de datos y perfiles de archivos privados a Room.
+- Sustituir `TabRow`/`ScrollableTabRow` obsoletos por las variantes Primary.

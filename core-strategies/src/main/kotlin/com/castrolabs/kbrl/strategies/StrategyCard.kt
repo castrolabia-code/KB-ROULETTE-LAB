@@ -5,6 +5,7 @@ import com.castrolabs.kbrl.math.Rational
 import com.castrolabs.kbrl.roulette.BetCatalog
 import com.castrolabs.kbrl.roulette.ExactAnalyzer
 import com.castrolabs.kbrl.roulette.RouletteRules
+import com.castrolabs.kbrl.roulette.WheelProbabilities
 import com.castrolabs.kbrl.roulette.SpinResolver
 import com.castrolabs.kbrl.strategies.progression.ProgressionContext
 import com.castrolabs.kbrl.strategies.progression.ProgressionEngine
@@ -47,8 +48,9 @@ public object StrategyCards {
         return if (nets.isEmpty()) Rational.ZERO else Rational.of(nets.min(), Money.SCALE)
     }
 
-    public fun facts(d: ChipDistribution, rules: RouletteRules): DistributionFacts {
-        val a = ExactAnalyzer(rules).analyze(d.toLayout(Money.ofUnits(1), BetCatalog.of(rules)))
+    /** Datos exactos de una distribución con apuesta de 1 u. [model]: rueda equilibrada o experimental. */
+    public fun facts(d: ChipDistribution, rules: RouletteRules, model: WheelProbabilities = WheelProbabilities.balanced(rules.wheel)): DistributionFacts {
+        val a = ExactAnalyzer(rules, model).analyze(d.toLayout(Money.ofUnits(1), BetCatalog.of(rules)))
         return DistributionFacts(d, a.distribution.probabilityOfProfit, a.expectedReturnPerUnit, minWinNetPerUnit(d, rules))
     }
 

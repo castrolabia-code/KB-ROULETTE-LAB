@@ -25,6 +25,8 @@ import com.castrolabs.kbrl.app.editor.EditorViewModel
 import com.castrolabs.kbrl.app.home.HomeScreen
 import com.castrolabs.kbrl.app.home.MODULES
 import com.castrolabs.kbrl.app.home.PlaceholderScreen
+import com.castrolabs.kbrl.app.lab.LabScreen
+import com.castrolabs.kbrl.app.lab.LabViewModel
 import com.castrolabs.kbrl.app.library.LibraryScreen
 import com.castrolabs.kbrl.app.library.StrategyDetailScreen
 import com.castrolabs.kbrl.app.settings.SettingsScreen
@@ -43,7 +45,7 @@ enum class Screen { HOME, LIBRARY, STRATEGY, STRATEGY_EDITOR, EDITOR, SIMULATOR,
 private const val MAX_IMPORT_BYTES = 2_000_000
 
 @Composable
-fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, simVm: SimulatorViewModel, cmpVm: ComparatorViewModel, versionName: String) {
+fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, simVm: SimulatorViewModel, cmpVm: ComparatorViewModel, labVm: LabViewModel, versionName: String) {
     val settings by vm.settingsRepository.settings.collectAsStateWithLifecycle()
     val sstate by svm.state.collectAsStateWithLifecycle()
     val editorState by vm.state.collectAsStateWithLifecycle()
@@ -107,6 +109,10 @@ fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, simVm: SimulatorViewM
                     advanced = settings.statsAdvanced, onStatsMode = setStatsMode,
                     onOpenSimulator = { simulatorTab = it; simulatorBack = Screen.STATISTICS; screen = Screen.SIMULATOR }, onBack = home,
                 )
+                Screen.LAB -> LabScreen(
+                    vm = labVm, rules = editorState.rules, layout = editorState.layout, strategies = svm.library + sstate.user,
+                    currency = settings.currency, advanced = settings.statsAdvanced, onStatsMode = setStatsMode, onBack = home,
+                )
                 Screen.COMPARATOR -> ComparatorScreen(
                     vm = cmpVm, rules = editorState.rules, strategies = svm.library + sstate.user, currency = settings.currency,
                     advanced = settings.statsAdvanced, onStatsMode = setStatsMode, onBack = home,
@@ -157,7 +163,7 @@ fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, simVm: SimulatorViewM
 }
 
 /** Lee como máximo [limit] bytes (InputStream.readNBytes requiere API 33). */
-private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
+internal fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
     val out = java.io.ByteArrayOutputStream()
     val buf = ByteArray(8192)
     while (out.size() < limit) {

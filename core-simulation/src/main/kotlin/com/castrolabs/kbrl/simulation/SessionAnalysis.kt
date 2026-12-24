@@ -3,6 +3,7 @@ package com.castrolabs.kbrl.simulation
 import com.castrolabs.kbrl.math.Money
 import com.castrolabs.kbrl.math.Rational
 import com.castrolabs.kbrl.roulette.RouletteRules
+import com.castrolabs.kbrl.roulette.WheelProbabilities
 import com.castrolabs.kbrl.statistics.DecimatedSeries
 import com.castrolabs.kbrl.statistics.RunLengthHistogram
 import com.castrolabs.kbrl.statistics.RunningStats
@@ -69,9 +70,11 @@ public class SessionAnalysis(
     public val tracker: SessionTracker,
     /** Falso para una sesión en curso (resultado provisional). */
     public val finished: Boolean = true,
+    /** Modelo de rueda para los valores exactos (equilibrada salvo perfil experimental). */
+    public val model: WheelProbabilities = WheelProbabilities.balanced(rules.wheel),
 ) {
     /** Valor esperado exacto por unidad apostada de cada distribución. */
-    public val expectedReturnPerDistribution: List<Rational> = strategy.distributions.map { StrategyCards.facts(it, rules).expectedReturnPerUnitStaked }
+    public val expectedReturnPerDistribution: List<Rational> = strategy.distributions.map { StrategyCards.facts(it, rules, model).expectedReturnPerUnitStaked }
 
     /** Neto esperado exacto dado lo apostado (identidad de Wald). */
     public val expectedNet: Rational get() = result.stakedPerDistribution.withIndex().fold(Rational.ZERO) { sum, (d, m) ->
@@ -85,6 +88,7 @@ public class SessionAnalysis(
             strategy: StrategyDefinition,
             source: SpinSource,
             maxPoints: Int = 1024,
+            model: WheelProbabilities = WheelProbabilities.balanced(rules.wheel),
             cancelled: () -> Boolean = { false },
         ): SessionAnalysis? {
             val runner = SessionRunner(rules, strategy)
@@ -93,14 +97,14 @@ public class SessionAnalysis(
             var n = 0L
             while (true) {
                 when (val step = live.next()) {
-                    is NextStep.Finished -> { tracker.close(); return SessionAnalysis(rules, strategy, step.result, tracker) }
+                    is NextStep.Finished -> { tracker.close(); return SessionAnalysis(rules, strategy, step.result, tracker, model = model) }
                     else -> {
                         if ((++n and 0xFFF) == 0L && cancelled()) return null
                         val pocket = source.next()
                         if (pocket == null) {
                             val r = live.finish(StopReason.SEQUENCE_EXHAUSTED)
                             tracker.close()
-                            return SessionAnalysis(rules, strategy, r, tracker)
+                            return SessionAnalysis(rules, strategy, r, tracker, model = model)
                         }
                         live.spin(pocket).completedRound?.let(tracker::onRound)
                     }

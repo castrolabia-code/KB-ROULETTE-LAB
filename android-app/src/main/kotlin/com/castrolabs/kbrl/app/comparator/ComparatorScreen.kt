@@ -52,6 +52,7 @@ import com.castrolabs.kbrl.math.CurrencySpec
 import com.castrolabs.kbrl.roulette.RouletteRules
 import com.castrolabs.kbrl.simulation.StatValue
 import com.castrolabs.kbrl.simulation.StrategyComparison
+import com.castrolabs.kbrl.simulation.research.FalseStrategyDetector
 import com.castrolabs.kbrl.strategies.StrategyDefinition
 
 /** Columnas visibles en modo Básico; el Avanzado muestra todas las de [StrategyComparison.COMPARED]. */
@@ -194,6 +195,14 @@ private fun Results(vm: ComparatorViewModel, st: ComparatorState, currency: Curr
             },
             "Comparación de estrategias",
         )
+    }
+    val flagged = remember(st.rows) { st.rows.map { it to FalseStrategyDetector.evaluate(it.report) }.filter { it.second.flagged } }
+    Section(stringResource(R.string.lab_detector)) {
+        if (flagged.isEmpty()) Text(stringResource(R.string.cmp_no_false), style = MaterialTheme.typography.bodySmall)
+        for ((row, v) in flagged) {
+            Text("⚠ ${row.strategy.name}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+            for (f in v.findings.filter { it.severe }) Text("• ${f.text}", style = MaterialTheme.typography.bodySmall)
+        }
     }
     Text(stringResource(R.string.cmp_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
 }

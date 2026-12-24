@@ -76,7 +76,7 @@ public object StatsReports {
         val n = acc.sessions
         val session = sim.strategy.session
         val initial = session.initialBankroll
-        val facts = StrategyCards.facts(sim.strategy.distributions.first(), sim.rules)
+        val facts = StrategyCards.facts(sim.strategy.distributions.first(), sim.rules, sim.wheelModel)
         val expected = sim.expectedNet(acc)
         val reasons = acc.stopReasons
         fun count(r: StopReason) = reasons[r.ordinal]
@@ -173,7 +173,7 @@ public object StatsReports {
     public fun session(a: SessionAnalysis): StatsReport {
         val r = a.result
         val t = a.tracker
-        val facts = StrategyCards.facts(a.strategy.distributions.first(), a.rules)
+        val facts = StrategyCards.facts(a.strategy.distributions.first(), a.rules, a.model)
         val rounds = r.rounds
         fun share(k: Long) = StatValue.Proportion(if (rounds == 0L) 0.0 else k.toDouble() / rounds, if (rounds == 0L) null else Inference.wilson(k, rounds))
         val expected = a.expectedNet.toDouble()

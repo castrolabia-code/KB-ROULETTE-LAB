@@ -225,11 +225,14 @@ public class MassSimulation(
         session = strategy.session.copy(maxSpins = minOf(strategy.session.maxSpins ?: Long.MAX_VALUE, config.spinCapPerSession)),
     )
     private val model = config.wheelModel ?: WheelProbabilities.balanced(rules.wheel)
+
+    /** Modelo de rueda de la simulación (equilibrada salvo que se indique un perfil experimental). */
+    public val wheelModel: WheelProbabilities get() = model
     private val runner = SessionRunner(rules, this.strategy)
 
     /** Valor esperado exacto por unidad apostada de cada distribución (lo fija la regla, no la progresión). */
     public val expectedReturnPerDistribution: List<Rational> =
-        this.strategy.distributions.map { StrategyCards.facts(it, rules).expectedReturnPerUnitStaked }
+        this.strategy.distributions.map { StrategyCards.facts(it, rules, model).expectedReturnPerUnitStaked }
     private val evDouble = expectedReturnPerDistribution.map { it.toDouble() }
 
     /** Neto esperado exacto del conjunto: Σ (apostado con la distribución d × VE por unidad de d). Identidad de Wald. */

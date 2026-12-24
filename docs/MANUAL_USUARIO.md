@@ -146,6 +146,35 @@ tocando un encabezado o con **Ordenar por**, y filtre por cualquier indicador co
 La app nunca declara una estrategia superior: todas tienen el retorno esperado por unidad apostada que fija la
 regla, y un porcentaje alto de sesiones ganadoras suele ir acompañado de pérdidas raras pero grandes.
 
+## Laboratorio de investigación
+
+Herramientas para estudiar secuencias de tiradas. Las simulaciones son modelos estadísticos: los resultados pasados
+no garantizan resultados futuros y las frecuencias recientes no son predicciones.
+
+- **Datos**: importe tiradas pegando texto o desde un archivo TXT/CSV (solo 0, 00 y 1–36; los valores rechazados
+  se informan con línea y columna), o genere datos simulados con un perfil de rueda y una semilla. Cada conjunto se
+  marca como histórico, manual o simulado, y esa etiqueta aparece en todos los análisis.
+- **Perfiles de rueda**: pesos por casilla. Puede estimarlos de un conjunto (con suavizado) o definir una rueda
+  experimental a mano («17:2, 0:3»). Un perfil puede usarse como modelo esperado de los análisis, para generar datos y
+  en el laboratorio de sensibilidad.
+- **Frecuencias**: por número, color, paridad, mitades, docenas, columnas y sectores del cilindro, con la frecuencia
+  esperada, intervalos de Wilson, desviaciones tipificadas y la prueba χ².
+- **Rachas y retrasos**: rachas de color, paridad y mitades (y de ganar/perder de la apuesta colocada en el editor),
+  con la probabilidad de ver una racha así de larga; retrasos de aparición por número y categoría. Un número
+  retrasado no tiene más probabilidad de salir.
+- **Independencia**: matrices de transición y autocorrelaciones con sus pruebas.
+- **Sesgos**: divide los datos en exploración y validación, elige candidatos en la primera y los contrasta en la
+  segunda con corrección por comparaciones múltiples. Indica cuántas tiradas harían falta para detectar sesgos de
+  distinto tamaño.
+- **Máquina del tiempo**: reproduce exactamente cómo habría reaccionado una estrategia ante la secuencia, en una
+  sesión o en sesiones consecutivas.
+- **Resistencia**: ejecuta una estrategia ante secuencias desfavorables (siempre el peor resultado, rachas perdedoras
+  al inicio o tardías, ráfagas de ceros, alternancia) con varios capitales y máximos de mesa.
+- **Sensibilidad**: misma estrategia y mismas secuencias cambiando un parámetro (capital, unidad, objetivo, límite de
+  pérdida, máximo de mesa o tiradas por sesión).
+- **Detector de falsas estrategias**: en sesiones masivas, comparador y sensibilidad, avisa cuando una estrategia gana
+  a menudo pero con valor esperado negativo y pérdidas raras y grandes que dominan el resultado.
+
 ## Configuración
 
 Tema (automático, claro, oscuro), estilo de paño, animaciones y su velocidad, modo de estadísticas, reglas por defecto y moneda. Puede definir una

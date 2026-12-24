@@ -53,6 +53,8 @@ import com.castrolabs.kbrl.simulation.SessionAnalysis
 import com.castrolabs.kbrl.simulation.StatLevel
 import com.castrolabs.kbrl.simulation.StatValue
 import com.castrolabs.kbrl.simulation.StatsReport
+import com.castrolabs.kbrl.simulation.research.FalseStrategyDetector
+import com.castrolabs.kbrl.simulation.research.FalseStrategyVerdict
 import com.castrolabs.kbrl.statistics.RunLengthHistogram
 import com.castrolabs.kbrl.strategies.StopReason
 import kotlinx.coroutines.Dispatchers
@@ -121,6 +123,7 @@ private class MassCharts(
 fun MassResultsView(result: MassResult, level: StatLevel, currency: CurrencySpec) {
     val acc = result.acc
     Section(stringResource(R.string.sim_results)) { IndicatorList(result.report, level, currency) }
+    FalseStrategySection(remember(result) { FalseStrategyDetector.evaluate(result.report) })
     val present = StopReason.entries.filter { acc.stopReasons[it.ordinal] > 0 }
     var filter by remember(result) { mutableStateOf<Set<StopReason>>(emptySet()) }
     val charts by produceState<MassCharts?>(null, result, filter) {
@@ -189,6 +192,16 @@ fun SessionResultsView(analysis: SessionAnalysis, report: StatsReport, level: St
             RunsChart(t.winRuns, oc.gain, stringResource(R.string.chart_win_streaks))
             RunsChart(t.lossRuns, oc.loss, stringResource(R.string.chart_loss_streaks))
         }
+    }
+}
+
+/** Lectura del detector de falsas estrategias (sección 20). */
+@Composable
+fun FalseStrategySection(v: FalseStrategyVerdict) {
+    Section(stringResource(R.string.lab_detector)) {
+        Text((if (v.flagged) "⚠ " else "") + v.summary, style = MaterialTheme.typography.bodyMedium, fontWeight = if (v.flagged) FontWeight.SemiBold else null,
+            color = if (v.flagged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+        for (f in v.findings) Text("• ${f.text}", style = MaterialTheme.typography.bodySmall)
     }
 }
 

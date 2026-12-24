@@ -1,5 +1,20 @@
 # Registro de cambios
 
+## [0.6.0] — Fase 6: investigación — 2026-12-24
+
+### Añadido
+- `core-simulation/research`: `SequenceAnalysis` (frecuencias absolutas/relativas/esperadas por número y agrupaciones
+  con Wilson y χ², retrasos, rachas con Wald–Wolfowitz y probabilidad de la racha máxima, transiciones con χ² de
+  independencia, autocorrelaciones con Ljung–Box, comparación de tramos, estudio de sesgos con exploración/validación,
+  corrección de Bonferroni y muestra necesaria), `TimeMachine`, `StressTest` (5 escenarios × capitales × máximos de
+  mesa), `SensitivityAnalysis` (6 parámetros), `FalseStrategyDetector`, `WheelProfile`, `SpinDataset`, `DataOrigin`.
+- App 0.6.0: módulo Laboratorio de investigación (datos, frecuencias, rachas y retrasos, independencia, sesgos,
+  máquina del tiempo, resistencia, sensibilidad), importación de tiradas desde texto o archivo con registro de errores,
+  generación de datos simulados, perfiles de rueda; detector de falsas estrategias en sesiones masivas y comparador.
+
+### Corregido
+- Con una rueda experimental, el valor esperado exacto de los informes ignoraba el modelo y usaba la rueda equilibrada.
+
 ## [0.5.0] — Fase 5: estadísticas — 2026-12-23
 
 ### Añadido

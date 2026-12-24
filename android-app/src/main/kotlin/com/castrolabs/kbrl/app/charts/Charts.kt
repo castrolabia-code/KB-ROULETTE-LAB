@@ -277,3 +277,32 @@ fun ColumnsChart(values: List<Double>, colors: List<Color>, description: String,
         ChartLegend(if (sel != null) "${labels?.getOrNull(sel) ?: (sel + 1)}: ${Format.decimal(values[sel], 0)}" + (expected?.getOrNull(sel)?.let { " (esperado ${Format.decimal(it, 1)})" } ?: "") else "Toque una barra para ver su valor.")
     }
 }
+
+/** Correlograma: barras alrededor de cero y banda de ±[band] (independencia aproximada al 95 %). */
+@Composable
+fun CorrelogramChart(values: DoubleArray, band: Double, description: String) {
+    if (values.isEmpty()) return
+    val color = MaterialTheme.colorScheme.primary
+    val oc = LocalOutcomeColors.current
+    val top = max(values.maxOf { abs(it) }, band * 1.5).coerceAtLeast(1e-9)
+    var selected by remember(values) { mutableStateOf<Int?>(null) }
+    Column {
+        Canvas(
+            Modifier.fillMaxWidth().height(130.dp).semantics { contentDescription = description }
+                .pointerInput(values) { detectTapGestures { o -> selected = ((o.x / size.width) * values.size).toInt().coerceIn(0, values.size - 1) } },
+        ) {
+            val mid = size.height / 2
+            fun y(v: Double) = (mid - v / top * mid * 0.95).toFloat()
+            val w = size.width / values.size
+            drawLine(Color.Gray, Offset(0f, mid), Offset(size.width, mid))
+            for (b in listOf(band, -band)) drawLine(Color(0xFFFFB300), Offset(0f, y(b)), Offset(size.width, y(b)), strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)))
+            for (i in values.indices) {
+                val c = if (abs(values[i]) > band) oc.loss else color
+                val y1 = y(values[i])
+                drawRect(c, Offset(i * w + w * 0.2f, min(mid, y1)), Size(w * 0.6f, abs(y1 - mid).coerceAtLeast(1f)))
+            }
+        }
+        val s = selected
+        ChartLegend(if (s != null) "Retardo ${s + 1}: r = ${Format.decimal(values[s], 4)}" else "Retardos 1–${values.size}. Línea discontinua: ±${Format.decimal(band, 4)}.")
+    }
+}
