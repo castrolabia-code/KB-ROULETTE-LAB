@@ -51,6 +51,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.castrolabs.kbrl.app.R
+import com.castrolabs.kbrl.app.export.Exports
+import com.castrolabs.kbrl.app.history.LocalExperimentSink
+import com.castrolabs.kbrl.app.table.rememberTablePngRenderer
 import com.castrolabs.kbrl.app.settings.AppSettings
 import com.castrolabs.kbrl.app.table.TableCanvas
 import com.castrolabs.kbrl.app.table.TableZoomState
@@ -127,9 +130,17 @@ fun EditorScreen(vm: EditorViewModel, settings: AppSettings, onBack: () -> Unit,
             val controls: @Composable () -> Unit = {
                 ChipTray(currency, state.chip, vm::setChip)
                 ModeRow(state.mode, vm::setMode)
+                val sink = LocalExperimentSink.current
+                val renderPng = rememberTablePngRenderer(state.geometry, settings.tableStyle)
                 ToolRow(
                     state, onSave = { savingDialog = true }, onLoad = { loadingDialog = true },
                     vm = vm, onSimulate = onSimulate,
+                    onPng = sink?.let { k ->
+                        {
+                            val layout = state.layout
+                            k.export(Exports.bytes("pano-${Exports.slug(state.rules.displayName)}-${Exports.stamp()}.png", Exports.PNG, "Imagen del paño", "Imagen del paño exportada (PNG)") { renderPng(layout) })
+                        }
+                    },
                 )
             }
             val details: @Composable () -> Unit = {
@@ -213,7 +224,7 @@ private fun ModeRow(mode: EditorMode, onMode: (EditorMode) -> Unit) {
 }
 
 @Composable
-private fun ToolRow(state: EditorUiState, onSave: () -> Unit, onLoad: () -> Unit, vm: EditorViewModel, onSimulate: () -> Unit) {
+private fun ToolRow(state: EditorUiState, onSave: () -> Unit, onLoad: () -> Unit, vm: EditorViewModel, onSimulate: () -> Unit, onPng: (() -> Unit)? = null) {
     val e = state.editor
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Tool("↶ " + stringResource(R.string.tool_undo), e.canUndo, vm::undo)
@@ -224,6 +235,7 @@ private fun ToolRow(state: EditorUiState, onSave: () -> Unit, onLoad: () -> Unit
         Tool(stringResource(R.string.tool_save), !state.layout.isEmpty, onSave)
         Tool(stringResource(R.string.tool_load), true, onLoad)
         Tool(stringResource(R.string.tool_simulate), !state.layout.isEmpty, onSimulate)
+        if (onPng != null) Tool(stringResource(R.string.tool_png), true, onPng)
     }
 }
 

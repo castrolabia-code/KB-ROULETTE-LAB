@@ -1,29 +1,41 @@
 package com.castrolabs.kbrl.app.strategies
 
+import android.content.ContentValues
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import com.castrolabs.kbrl.app.data.KbrlDatabase
+import com.castrolabs.kbrl.app.data.mapRows
 import com.castrolabs.kbrl.io.StrategyCodec
 import com.castrolabs.kbrl.io.StrategyFormatException
 import com.castrolabs.kbrl.strategies.StrategyDefinition
-import java.io.File
 
-/**
- * Estrategias creadas por el usuario: un archivo JSON (formato kbrl-strategy v1) por estrategia en el
- * almacenamiento privado de la app. Provisional hasta Room (Fase 7); el formato de archivo es el mismo que el de exportación.
- */
+/** Estrategias creadas por el usuario en la base de datos local (formato kbrl-strategy v1, el mismo de la exportación). */
 class StrategyStore(context: Context) {
-    private val dir = File(context.filesDir, "strategies").apply { mkdirs() }
+    private val db = KbrlDatabase.get(context)
 
-    private fun fileFor(id: String) = File(dir, id.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".json")
-
-    fun all(): List<StrategyDefinition> = dir.listFiles { f -> f.extension == "json" }.orEmpty()
-        .mapNotNull { f -> try { StrategyCodec.decode(f.readText()) } catch (_: StrategyFormatException) { null } }
-        .sortedBy { it.name.lowercase() }
+    fun all(): List<StrategyDefinition> = db.readableDatabase.rawQuery("SELECT json FROM strategies", null)
+        .mapRows { c -> try { StrategyCodec.decode(c.getString(0)) } catch (_: StrategyFormatException) { null } }
+        .filterNotNull().sortedBy { it.name.lowercase() }
 
     fun save(s: StrategyDefinition) {
-        val tmp = File(dir, "tmp-${System.nanoTime()}")
-        tmp.writeText(StrategyCodec.encode(s))
-        if (!tmp.renameTo(fileFor(s.id))) { fileFor(s.id).writeText(tmp.readText()); tmp.delete() }
+        db.writableDatabase.replaceOrThrow("strategies", null, ContentValues().apply {
+            put("id", s.id); put("name", s.name); put("json", StrategyCodec.encode(s))
+        })
     }
 
-    fun delete(id: String) { fileFor(id).delete() }
+    fun delete(id: String) { db.writableDatabase.delete("strategies", "id = ?", arrayOf(id)) }
+}
+
+/** Favoritos de la biblioteca (entradas predefinidas y del usuario). */
+class FavoritesStore(context: Context) {
+    private val db = KbrlDatabase.get(context)
+
+    fun all(): Set<String> = db.readableDatabase.rawQuery("SELECT strategy_id FROM favorites", null).mapRows { it.getString(0) }.toSet()
+
+    fun set(id: String, favorite: Boolean) {
+        if (favorite) db.writableDatabase.replaceOrThrow("favorites", null, ContentValues().apply {
+            put("strategy_id", id); put("created", System.currentTimeMillis())
+        })
+        else db.writableDatabase.delete("favorites", "strategy_id = ?", arrayOf(id))
+    }
 }

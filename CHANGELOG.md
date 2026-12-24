@@ -1,5 +1,21 @@
 # Registro de cambios
 
+## [0.7.0] — Fase 7: almacenamiento y exportaciones — 2026-12-24
+
+### Añadido
+- `core-data`: `ExperimentRecord` con estrategias, reglas, semilla, versión del motor y del generador, parámetros,
+  modelo de rueda, indicadores, etiquetas, favorito, notas y huella; `StorageEstimator` para las tres modalidades.
+- `core-import-export`: `SpinFileImporter` (TXT/CSV/JSON con fechas, identificadores de rueda, registro de errores y
+  detección de formato), `SpinExport` (`kbrl-spins` v1), `CsvWriter` (Excel en español, protección contra fórmulas),
+  `Experiments`/`ExperimentCodec` (`kbrl-experiment` v1), `ExperimentRunner` (repetición verificada y filas por bloques
+  con cancelación), `ReportCsv`, `BackupCodec` (`kbrl-backup` v1).
+- App 0.7.0: base SQLite local con migración de los almacenes anteriores; módulo Historial (búsqueda, tipos,
+  etiquetas, favoritos, notas, repetir y verificar, exportaciones); guardar y exportar desde sesiones masivas, tiradas
+  masivas, sesión detallada y comparador (CSV, PDF, JSON, PNG); imagen PNG del paño; importación de tiradas con
+  fechas y ruedas y registro visible; exportación de conjuntos; favoritos en la biblioteca; copia de seguridad,
+  restauración, espacio usado y borrado del historial en Configuración.
+
+
 ## [0.6.0] — Fase 6: investigación — 2026-12-24
 
 ### Añadido

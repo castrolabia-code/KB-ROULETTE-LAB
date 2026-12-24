@@ -28,8 +28,8 @@ android-app (Fase 2) ──► todos los core-*
 | core-statistics | `RunningStats`, `Inference` (Wilson, χ², percentiles), `SpecialFunctions`, `DecimatedSeries`, `RunLengthHistogram` |
 | core-simulation | `RandomSource`, `SplitMix64`, `Xoshiro256StarStar`, `PocketSampler`, `EngineVersion`, `SessionRunner` (sesión A+B+C sobre una fuente de tiradas fija o aleatoria; `LiveSession` paso a paso), `MassSimulation` (bloques combinables, semillas derivadas `Seeds.derive`, columnas por sesión), `SpinFrequencySimulation`, `SessionAnalysis` + `SessionTracker` (series ronda a ronda), `StatsReport`/`StatsReports` (indicadores Básico/Avanzado), `StrategyComparison`; paquete `research`: `SequenceAnalysis`, `WheelCategories`, `TimeMachine`, `StressTest`, `SensitivityAnalysis`, `FalseStrategyDetector`, `WheelProfile`, `SpinDataset` |
 | core-strategies | `ChipDistribution`, `DistributionCatalog`, `ProgressionProgram`/`ProgressionEngine` (progresiones declarativas), `SessionRules`, `StopReason`, `StrategyDefinition`, `StrategyLibrary` (50 entradas), `StrategyCards` |
-| core-data | Modelos de experimento, `StorageMode`, estimación de espacio. Interfaces de repositorio en Fase 7 |
-| core-import-export | Secuencias, `LayoutCodec`, `Json` (analizador estricto propio), `StrategyCodec` (`kbrl-strategy` v1). En Fase 7: CSV, informes |
+| core-data | `ExperimentRecord` (todo lo necesario para repetir un experimento), `StorageMode`, `ExperimentKind`, `StorageEstimator` |
+| core-import-export | Secuencias, `SpinFileImporter` (TXT/CSV/JSON con fechas y ruedas), `SpinExport`, `CsvWriter` (Excel), `LayoutCodec`, `Json` (analizador estricto propio), `StrategyCodec`, `Experiments`/`ExperimentCodec`/`ExperimentRunner` (registro, repetición verificada y filas en flujo), `ReportCsv`, `BackupCodec` |
 
 ## Estrategias (implementado en Fase 3)
 
@@ -48,7 +48,7 @@ límite de pérdida.
 ## Android (Fase 2 en adelante)
 
 Kotlin, Jetpack Compose, Material 3, corrutinas (simulaciones en `Dispatchers.Default`, por bloques, con
-cancelación cooperativa), Canvas para paños, ruleta y gráficos, Room para persistencia. `minSdk 26` (Android 8).
+cancelación cooperativa), Canvas para paños, ruleta y gráficos, SQLite del framework (`SQLiteOpenHelper`, D-059) y archivos privados para datos voluminosos; PDF con `PdfDocument`. `minSdk 26` (Android 8).
 Sin permisos de red.
 
 Restricción para el núcleo: no usar APIs del JDK ausentes en Android API 26 (por ejemplo `Math.multiplyHigh`,

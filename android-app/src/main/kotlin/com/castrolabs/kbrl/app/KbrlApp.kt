@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -22,6 +23,12 @@ import com.castrolabs.kbrl.app.comparator.ComparatorScreen
 import com.castrolabs.kbrl.app.comparator.ComparatorViewModel
 import com.castrolabs.kbrl.app.editor.EditorScreen
 import com.castrolabs.kbrl.app.editor.EditorViewModel
+import com.castrolabs.kbrl.app.export.rememberExporter
+import com.castrolabs.kbrl.app.history.ExperimentSink
+import com.castrolabs.kbrl.app.history.HistoryScreen
+import com.castrolabs.kbrl.app.history.HistoryViewModel
+import com.castrolabs.kbrl.app.history.JobDialog
+import com.castrolabs.kbrl.app.history.LocalExperimentSink
 import com.castrolabs.kbrl.app.home.HomeScreen
 import com.castrolabs.kbrl.app.home.MODULES
 import com.castrolabs.kbrl.app.home.PlaceholderScreen
@@ -30,6 +37,7 @@ import com.castrolabs.kbrl.app.lab.LabViewModel
 import com.castrolabs.kbrl.app.library.LibraryScreen
 import com.castrolabs.kbrl.app.library.StrategyDetailScreen
 import com.castrolabs.kbrl.app.settings.SettingsScreen
+import com.castrolabs.kbrl.app.settings.SettingsStorage
 import com.castrolabs.kbrl.app.simulator.SimulatorScreen
 import com.castrolabs.kbrl.app.simulator.SimulatorViewModel
 import com.castrolabs.kbrl.app.stats.StatisticsScreen
@@ -45,7 +53,7 @@ enum class Screen { HOME, LIBRARY, STRATEGY, STRATEGY_EDITOR, EDITOR, SIMULATOR,
 private const val MAX_IMPORT_BYTES = 2_000_000
 
 @Composable
-fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, simVm: SimulatorViewModel, cmpVm: ComparatorViewModel, labVm: LabViewModel, versionName: String) {
+fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, simVm: SimulatorViewModel, cmpVm: ComparatorViewModel, labVm: LabViewModel, histVm: HistoryViewModel, versionName: String) {
     val settings by vm.settingsRepository.settings.collectAsStateWithLifecycle()
     val sstate by svm.state.collectAsStateWithLifecycle()
     val editorState by vm.state.collectAsStateWithLifecycle()
@@ -82,8 +90,22 @@ fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, simVm: SimulatorViewM
     }
     fun export(name: String, json: String) { pendingExport = json; exporter.launch("$name.json") }
 
+    // Historial y exportaciones (Fase 7): tareas largas con progreso común y cancelación.
+    val hist by histVm.state.collectAsStateWithLifecycle()
+    val exportFile = rememberExporter { uri, req -> histVm.export(uri, req) }
+    LaunchedEffect(hist.message) { hist.message?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show(); histVm.consumeMessage() } }
+    LaunchedEffect(hist.restoreCount) {
+        if (hist.restoreCount > 0) { svm.reload(); labVm.reload(); vm.reloadSaved() }
+    }
+    LaunchedEffect(hist.restoredSettings) {
+        hist.restoredSettings?.let { vm.settingsRepository.restore(it); histVm.consumeRestoredSettings() }
+    }
+    val sink = remember(settings.currency) { ExperimentSink(histVm::save, exportFile, settings.currency) }
+
     KbrlTheme(settings.themeMode) {
+        CompositionLocalProvider(LocalExperimentSink provides sink) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            JobDialog(hist.job, histVm::cancelJob)
             val back = when (screen) {
                 Screen.STRATEGY -> Screen.LIBRARY
                 Screen.STRATEGY_EDITOR -> if (sstate.selected != null) Screen.STRATEGY else Screen.LIBRARY
@@ -123,6 +145,7 @@ fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, simVm: SimulatorViewM
                     onNew = { svm.newDraft(); screen = Screen.STRATEGY_EDITOR },
                     onImport = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                     onExportAll = { export("mis-estrategias", StrategyCodec.encodeAll(sstate.user)) },
+                    favorites = sstate.favorites, onToggleFavorite = svm::toggleFavorite,
                 )
                 Screen.STRATEGY -> {
                     val s = sstate.selected
@@ -141,6 +164,7 @@ fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, simVm: SimulatorViewM
                         onSeed = svm::setSeed,
                         onRunTrial = { svm.runTrial(vm.state.value.rules) },
                         onSimulate = { simVm.setMass { m -> m.copy(strategy = s) }; simulatorTab = 1; simulatorBack = Screen.STRATEGY; screen = Screen.SIMULATOR },
+                        onToggleFavorite = { svm.toggleFavorite(s.id) },
                     )
                 }
                 Screen.STRATEGY_EDITOR -> {
@@ -155,9 +179,18 @@ fun KbrlApp(vm: EditorViewModel, svm: StrategiesViewModel, simVm: SimulatorViewM
                         },
                     )
                 }
-                Screen.SETTINGS -> SettingsScreen(settings, versionName, onChange = vm.settingsRepository::update, onBack = home)
+                Screen.HISTORY -> HistoryScreen(histVm, exportFile, settings.statsAdvanced, setStatsMode, onBack = home)
+                Screen.SETTINGS -> SettingsScreen(
+                    settings, versionName, onChange = vm.settingsRepository::update, onBack = home,
+                    storage = SettingsStorage(
+                        usageBytes = hist.usageBytes, experiments = hist.total,
+                        backup = { uri -> histVm.backup(uri, vm.settingsRepository.export(), versionName) },
+                        restore = histVm::restore, clearHistory = histVm::clearHistory, refresh = histVm::refresh,
+                    ),
+                )
                 else -> PlaceholderScreen(MODULES.first { it.screen == screen }, onBack = home)
             }
+        }
         }
     }
 }

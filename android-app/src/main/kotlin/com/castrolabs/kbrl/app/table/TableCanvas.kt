@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -266,3 +267,38 @@ private fun DrawScope.drawCentered(measurer: TextMeasurer, text: String, center:
     drawText(result, topLeft = Offset(center.x - result.size.width / 2f, center.y - result.size.height / 2f))
 }
 
+
+/**
+ * Exportación del paño a PNG (sección 21) con exactamente el mismo dibujo que la pantalla, sin zoom y en horizontal.
+ * Devuelve una función que genera la imagen de una distribución.
+ */
+@Composable
+fun rememberTablePngRenderer(geometry: TableGeometry, style: TableStyle): (BetLayout) -> ByteArray {
+    val pal = palette(style)
+    val outcome = LocalOutcomeColors.current
+    val measurer = rememberTextMeasurer(cacheSize = 64)
+    val density = LocalDensity.current
+    return remember(geometry, style, pal, outcome, measurer, density) {
+        { layout -> renderTablePng(geometry, layout, style, pal, measurer, outcome.gain, outcome.loss, outcome.held, density) }
+    }
+}
+
+private fun renderTablePng(
+    geometry: TableGeometry, layout: BetLayout, style: TableStyle, pal: TablePalette, measurer: TextMeasurer,
+    gain: Color, loss: Color, held: Color, density: androidx.compose.ui.unit.Density,
+): ByteArray {
+    val orientation = TableOrientation.HORIZONTAL
+    val units = geometry.screenSize(orientation)
+    val width = 2000
+    val cell = width / units.first.toFloat()
+    val height = (units.second.toFloat() * cell).toInt() + 2
+    val bitmap = androidx.compose.ui.graphics.ImageBitmap(width, height)
+    val canvas = androidx.compose.ui.graphics.Canvas(bitmap)
+    androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(density, androidx.compose.ui.unit.LayoutDirection.Ltr, canvas,
+        androidx.compose.ui.geometry.Size(width.toFloat(), height.toFloat())) {
+        drawRect(pal.felt)
+        drawTable(geometry, TableViewport(geometry, orientation, width.toFloat(), height.toFloat()), layout, style, pal, measurer, null, null, gain, loss, held)
+    }
+    val png = bitmap.asAndroidBitmap()
+    return java.io.ByteArrayOutputStream().also { png.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+}

@@ -42,6 +42,20 @@ class SettingsRepository(context: Context) {
         state.value = next
     }
 
+    /** Configuración como pares clave-valor (copia de seguridad, sección 22). */
+    fun export(): Map<String, String> = prefs.all.filterKeys { it in KEYS }.mapValues { it.value.toString() }
+
+    /** Restaura las claves conocidas de una copia; ignora las demás y valida al releer. */
+    fun restore(values: Map<String, String>) {
+        val e = prefs.edit()
+        for ((k, v) in values) when (k) {
+            "animations", "statsAdvanced" -> v.toBooleanStrictOrNull()?.let { e.putBoolean(k, it) }
+            in KEYS -> e.putString(k, v.take(2000))
+        }
+        e.commit()
+        state.value = read()
+    }
+
     private fun read(): AppSettings {
         val default = AppSettings()
         return AppSettings(
@@ -65,6 +79,10 @@ class SettingsRepository(context: Context) {
             .putBoolean("statsAdvanced", s.statsAdvanced)
             .putString("spinSpeed", s.spinSpeed.name)
             .apply()
+    }
+
+    private companion object {
+        val KEYS = setOf("theme", "tableStyle", "animations", "rules", "currency", "statsAdvanced", "spinSpeed")
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =

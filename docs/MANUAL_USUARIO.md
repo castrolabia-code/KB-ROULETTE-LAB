@@ -151,9 +151,20 @@ regla, y un porcentaje alto de sesiones ganadoras suele ir acompañado de pérdi
 Herramientas para estudiar secuencias de tiradas. Las simulaciones son modelos estadísticos: los resultados pasados
 no garantizan resultados futuros y las frecuencias recientes no son predicciones.
 
-- **Datos**: importe tiradas pegando texto o desde un archivo TXT/CSV (solo 0, 00 y 1–36; los valores rechazados
-  se informan con línea y columna), o genere datos simulados con un perfil de rueda y una semilla. Cada conjunto se
-  marca como histórico, manual o simulado, y esa etiqueta aparece en todos los análisis.
+- **Datos**: importe tiradas pegando texto o desde un archivo TXT, CSV o JSON (solo 0, 00 y 1–36), o genere datos
+  simulados con un perfil de rueda y una semilla. Cada conjunto se marca como histórico, manual o simulado, y esa
+  etiqueta aparece en todos los análisis.
+  - TXT: números separados por espacios, comas, «;» o saltos de línea. Una línea puede empezar con una fecha
+    (`2026-12-24 21:30 17` o `24/12/2026 21:30;17`); una línea `rueda: Mesa 1` asigna esa rueda a las siguientes.
+    Las líneas que empiezan por `#` se ignoran.
+  - CSV: con cabecera (columnas número/resultado, fecha, hora, rueda/mesa) o sin ella (`fecha;número;rueda` o solo
+    números). Se detecta el separador.
+  - JSON: una lista de números o textos (`["0","00",17]`), una lista de objetos (`{"numero":17,"fecha":"…","rueda":"A"}`)
+    o un archivo exportado por la app.
+  - Si hay varias ruedas se crea un conjunto por rueda. Las tiradas fechadas fuera de orden se ordenan por fecha y se
+    avisa. Los valores rechazados se guardan en el **registro de importación** (línea y columna), visible tras importar
+    y exportable con el conjunto.
+  - Exportar conjunto: CSV (Excel) o JSON reimportable.
 - **Perfiles de rueda**: pesos por casilla. Puede estimarlos de un conjunto (con suavizado) o definir una rueda
   experimental a mano («17:2, 0:3»). Un perfil puede usarse como modelo esperado de los análisis, para generar datos y
   en el laboratorio de sensibilidad.
@@ -175,8 +186,42 @@ no garantizan resultados futuros y las frecuencias recientes no son predicciones
 - **Detector de falsas estrategias**: en sesiones masivas, comparador y sensibilidad, avisa cuando una estrategia gana
   a menudo pero con valor esperado negativo y pérdidas raras y grandes que dominan el resultado.
 
+## Guardar y exportar resultados
+
+Debajo de los resultados de sesiones masivas, tiradas masivas, la sesión detallada de Estadísticas y el comparador
+aparece **Guardar y exportar**:
+
+- **Guardar en el historial**: nombre, etiquetas y modalidad de almacenamiento, con el tamaño aproximado de cada una
+  antes de elegir:
+  - *Resumen* (por defecto): parámetros, semilla e indicadores; unos pocos kilobytes.
+  - *Muestreo*: además, una fila de cada N (sesiones, rondas o tiradas).
+  - *Registro completo*: todas las filas (hasta 20 millones; más allá use el muestreo).
+  Las filas se obtienen repitiendo el experimento con la misma semilla, así que pueden tardar como la simulación.
+- **Exportar**: CSV de indicadores (se abre directamente en Excel: «;» y coma decimal), informe PDF (metadatos,
+  indicadores, gráficos y avisos), JSON del experimento y cada gráfico en PNG. El comparador añade un CSV comparativo.
+  Todo informe incluye estrategia, parámetros, semilla, versión del motor y reglas.
+- En el editor de apuestas, **Imagen PNG** guarda el paño con las fichas.
+
+Las tareas largas muestran una barra de progreso y se pueden cancelar. Los archivos se guardan donde elija con el
+selector del sistema: la app no necesita permisos de almacenamiento.
+
+## Historial
+
+Lista de experimentos guardados con búsqueda (nombre, estrategia, reglas, etiquetas, notas o semilla), filtros por
+tipo, favoritos y etiquetas. En cada experimento puede cambiar nombre, etiquetas y notas, marcarlo como favorito,
+exportarlo (CSV, PDF, JSON, filas guardadas o registro completo generado por bloques) y **Repetir y verificar**: se
+vuelve a ejecutar y se comprueba que el resultado coincide exactamente con el guardado. Si el experimento se creó con
+otra versión del motor, se avisa. También puede exportar todo el historial (CSV o JSON) e importar experimentos de otro
+dispositivo.
+
+En la biblioteca, la estrella marca estrategias favoritas; el filtro «★ Favoritos» las muestra solas.
+
 ## Configuración
 
 Tema (automático, claro, oscuro), estilo de paño, animaciones y su velocidad, modo de estadísticas, reglas por defecto y moneda. Puede definir una
 moneda personalizada (símbolo, decimales y denominaciones de fichas). Cambiar de moneda solo cambia la
 representación: no se convierten importes.
+
+**Almacenamiento y copia de seguridad**: espacio usado, crear una copia (configuración, estrategias personalizadas,
+favoritos, distribuciones del paño, perfiles de rueda, datos importados e historial sin filas) y restaurarla. Al
+restaurar se añaden o reemplazan elementos por identificador; no se borra nada. También puede borrar el historial.

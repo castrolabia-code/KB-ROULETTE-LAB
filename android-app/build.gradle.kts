@@ -15,8 +15,8 @@ android {
         applicationId = "com.castrolabs.kbroulettelab"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -41,7 +41,12 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
-            all { it.maxHeapSize = "2g" }
+            all {
+                it.maxHeapSize = "2g"
+                // Cada clase en su propia JVM: Robolectric conserva entre casos la fábrica estática de ViewModel con la
+                // aplicación anterior (sus datos quedarían en el directorio de otra prueba).
+                it.forkEvery = 1
+            }
         }
     }
 

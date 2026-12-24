@@ -82,6 +82,10 @@ data class DetailState(
     val analysis: SessionAnalysis? = null,
     val report: StatsReport? = null,
     val error: String? = null,
+    /** Estrategia original, semilla y tope de la última sesión completada. */
+    val runStrategy: StrategyDefinition? = null,
+    val runSeed: Long = 0,
+    val runCap: Long = 0,
 )
 
 // ---------- Sesiones masivas ----------
@@ -98,6 +102,8 @@ data class MassState(
     val result: MassResult? = null,
     val rules: RouletteRules = RouletteRules.EUROPEAN,
     val error: String? = null,
+    /** Estrategia original (sin el tope aplicado) de la ejecución en curso o terminada. */
+    val runStrategy: StrategyDefinition? = null,
 ) {
     val spinsPerSecond: Double get() = if (elapsedMs <= 0) 0.0 else spins * 1000.0 / elapsedMs
     val remaining: Long? get() = remainingMs(done, total, elapsedMs)
@@ -113,6 +119,10 @@ data class FrequencyState(
     val report: FrequencyReport? = null,
     val rules: RouletteRules = RouletteRules.EUROPEAN,
     val error: String? = null,
+    /** Distribución y parámetros de la última ejecución completada (para guardarla o exportarla). */
+    val runLayout: BetLayout? = null,
+    val runSeed: Long = 0,
+    val runSpins: Long = 0,
 ) {
     val remaining: Long? get() = remainingMs(done, spins, elapsedMs)
 }
@@ -232,7 +242,7 @@ class SimulatorViewModel(app: Application) : AndroidViewModel(app) {
                     val ctx = coroutineContext
                     SessionAnalysis.run(r, s, RandomSpinSource(PocketSampler(WheelProbabilities.balanced(r.wheel), Xoshiro256StarStar(st.seed)))) { !ctx.isActive }
                 } ?: return@launch
-                _detail.update { it.copy(status = RunStatus.DONE, analysis = a, report = StatsReports.session(a)) }
+                _detail.update { it.copy(status = RunStatus.DONE, analysis = a, report = StatsReports.session(a), runStrategy = strategy, runSeed = st.seed, runCap = st.spinCap) }
             } catch (e: RuntimeException) {
                 _detail.update { it.copy(status = RunStatus.ERROR, error = e.message) }
             }
@@ -267,7 +277,7 @@ class SimulatorViewModel(app: Application) : AndroidViewModel(app) {
         massNext = 0
         // El tamaño de bloque depende solo de la configuración, no del dispositivo: resultados idénticos en cualquier equipo.
         massBlock = (st.sessions / 200).coerceIn(1, 1000)
-        _mass.update { it.copy(status = RunStatus.RUNNING, done = 0, total = st.sessions, spins = 0, elapsedMs = 0, result = null, rules = r, error = null) }
+        _mass.update { it.copy(status = RunStatus.RUNNING, done = 0, total = st.sessions, spins = 0, elapsedMs = 0, result = null, rules = r, error = null, runStrategy = strategy) }
         resumeMass()
     }
 
@@ -346,7 +356,7 @@ class SimulatorViewModel(app: Application) : AndroidViewModel(app) {
                 _freq.update { it.copy(done = sim.spins, elapsedMs = SystemClock.elapsedRealtime() - t0) }
             }
             val report = withContext(Dispatchers.Default) { sim.report() }
-            _freq.update { it.copy(status = RunStatus.DONE, report = report, elapsedMs = SystemClock.elapsedRealtime() - t0) }
+            _freq.update { it.copy(status = RunStatus.DONE, report = report, elapsedMs = SystemClock.elapsedRealtime() - t0, runLayout = layout, runSeed = st.seed, runSpins = st.spins) }
         }
     }
 

@@ -44,7 +44,7 @@ public object SpinSequenceParser {
         return SpinImport(pockets, issues)
     }
 
-    private fun invalidReason(token: String): String = when {
+    internal fun invalidReason(token: String): String = when {
         token.length > 1 && token.startsWith("0") && token.all { it.isDigit() } && token != "00" ->
             "Cero a la izquierda ambiguo (use '0', '00' o el número sin ceros)"
         token.all { it.isDigit() } -> "Número fuera de rango 0-36"

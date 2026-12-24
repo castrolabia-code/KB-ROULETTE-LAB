@@ -50,6 +50,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.castrolabs.kbrl.app.R
+import com.castrolabs.kbrl.app.export.Exports
+import com.castrolabs.kbrl.app.history.LocalExperimentSink
+import com.castrolabs.kbrl.io.SpinExport
+import com.castrolabs.kbrl.io.SpinFileImporter
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.castrolabs.kbrl.app.charts.BarItem
 import com.castrolabs.kbrl.app.charts.BarsChart
 import com.castrolabs.kbrl.app.charts.ChartLegend
@@ -149,13 +155,41 @@ private fun OriginBadge(origin: DataOrigin) {
 }
 
 @Composable
+private fun DatasetExport(vm: LabViewModel, d: DatasetInfo) {
+    val sink = LocalExperimentSink.current ?: return
+    val scope = rememberCoroutineScope()
+    var expanded by rememberSaveable(d.id) { mutableStateOf(false) }
+    TextButton(onClick = { expanded = !expanded }) { Text(stringResource(R.string.lab_export_dataset)) }
+    if (expanded) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = {
+            scope.launch {
+                val ds = vm.loadForExport(d.id) ?: return@launch
+                sink.export(Exports.text("${Exports.slug(d.name)}.csv", Exports.CSV, "Tiradas CSV", "Tiradas exportadas (CSV)") { SpinExport.csv(ds, it) })
+            }
+        }) { Text("CSV") }
+        OutlinedButton(onClick = {
+            scope.launch {
+                val ds = vm.loadForExport(d.id) ?: return@launch
+                sink.export(Exports.text("${Exports.slug(d.name)}.json", Exports.JSON, "Tiradas JSON", "Tiradas exportadas (JSON)") { it.append(SpinExport.json(ds)) })
+            }
+        }) { Text("JSON") }
+        if (d.importLog.isNotBlank()) OutlinedButton(onClick = {
+            sink.export(Exports.text("${Exports.slug(d.name)}-registro.txt", "text/plain", "Registro", "Registro de importación exportado") { it.append(d.importLog) })
+        }) { Text(stringResource(R.string.lab_import_log)) }
+    }
+}
+
+@Composable
 private fun DatasetHeader(vm: LabViewModel, st: LabState) {
     Choice(stringResource(R.string.lab_dataset), st.datasets.map { "${it.name} (${Format.integer(it.size.toLong())})" to it.id }, st.selectedId) { vm.select(it) }
     st.selected?.let { d ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OriginBadge(d.origin)
-            Text("${Format.integer(d.size.toLong())} ${stringResource(R.string.lab_spins)} · ${if (d.wheel == WheelKind.SINGLE_ZERO) "cilindro de un cero" else "cilindro 0/00"}", style = MaterialTheme.typography.labelMedium)
+            Text("${Format.integer(d.size.toLong())} ${stringResource(R.string.lab_spins)} · ${if (d.wheel == WheelKind.SINGLE_ZERO) "cilindro de un cero" else "cilindro 0/00"}" +
+                (if (d.wheelId.isNotEmpty()) " · rueda ${d.wheelId}" else ""), style = MaterialTheme.typography.labelMedium)
         }
+        if (d.firstDate != null && d.lastDate != null) Text(stringResource(R.string.lab_date_range, SpinFileImporter.formatDate(d.firstDate), SpinFileImporter.formatDate(d.lastDate)), style = MaterialTheme.typography.labelSmall)
+        DatasetExport(vm, d)
         st.bundle?.let { Text(stringResource(R.string.lab_expected_model, it.profileName), style = MaterialTheme.typography.labelSmall) }
     }
     if (st.analyzing) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -192,7 +226,10 @@ private fun DataTab(vm: LabViewModel, st: LabState, rules: RouletteRules) {
                 }
             }.getOrNull()
             if (content == null) Toast.makeText(context, "Archivo ilegible o demasiado grande", Toast.LENGTH_LONG).show()
-            else vm.importText(name.ifBlank { uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: "" }, content, wheel, origin)
+            else {
+                val file = uri.lastPathSegment?.substringAfterLast('/')
+                vm.importText(name.ifBlank { file?.substringBeforeLast('.') ?: "" }, content, wheel, origin, file)
+            }
         }
     }
     Text(stringResource(R.string.lab_data_intro), style = MaterialTheme.typography.bodySmall)
@@ -213,9 +250,14 @@ private fun DataTab(vm: LabViewModel, st: LabState, rules: RouletteRules) {
         OutlinedTextField(text, { text = it }, label = { Text(stringResource(R.string.lab_paste)) }, minLines = 3, maxLines = 6, modifier = Modifier.fillMaxWidth().testTag("lab_paste"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { vm.importText(name, text, wheel, origin); text = "" }, enabled = text.isNotBlank()) { Text(stringResource(R.string.lab_import_text)) }
-            OutlinedButton(onClick = { picker.launch(arrayOf("text/*", "application/octet-stream")) }) { Text(stringResource(R.string.lab_import_file)) }
+            OutlinedButton(onClick = { picker.launch(arrayOf("text/*", "application/json", "application/octet-stream")) }) { Text(stringResource(R.string.lab_import_file)) }
         }
         Text(stringResource(R.string.lab_import_rules), style = MaterialTheme.typography.labelSmall)
+        st.importLog?.let { log ->
+            Text(stringResource(R.string.lab_import_log), style = MaterialTheme.typography.titleSmall)
+            Text(log.lines().take(40).joinToString("\n"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("import_log"))
+            TextButton(onClick = vm::clearImportLog) { Text(stringResource(R.string.lab_hide_log)) }
+        }
     }
     var spins by rememberSaveable { mutableStateOf(10_000L) }
     var seed by rememberSaveable { mutableStateOf(20261224L) }

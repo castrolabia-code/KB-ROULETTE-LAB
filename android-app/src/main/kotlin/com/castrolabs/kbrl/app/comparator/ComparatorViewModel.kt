@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.castrolabs.kbrl.app.simulator.RunStatus
 import com.castrolabs.kbrl.app.simulator.remainingMs
+import com.castrolabs.kbrl.io.Experiments
 import com.castrolabs.kbrl.roulette.RouletteRules
 import com.castrolabs.kbrl.simulation.ComparisonRow
 import com.castrolabs.kbrl.simulation.MassAccumulator
@@ -43,6 +44,10 @@ data class ComparatorState(
     val filterMin: Double? = null,
     val filterMax: Double? = null,
     val error: String? = null,
+    /** Comparación completada y su huella exacta (para guardarla en el historial o exportarla). */
+    val comparison: StrategyComparison? = null,
+    val originals: List<StrategyDefinition> = emptyList(),
+    val fingerprint: String = "",
 ) {
     val remaining: Long? get() = remainingMs(done, total, elapsedMs)
 
@@ -134,7 +139,9 @@ class ComparatorViewModel(app: Application) : AndroidViewModel(app) {
                 val rows = withContext(Dispatchers.Default) {
                     comparison.simulations.zip(accs).map { (sim, acc) -> ComparisonRow(sim.strategy, StatsReports.mass(sim, acc!!)) }
                 }
-                _state.update { it.copy(status = RunStatus.DONE, rows = rows, done = total, controlledRun = st.controlled, elapsedMs = SystemClock.elapsedRealtime() - t0) }
+                val fp = accs.joinToString("|") { Experiments.fingerprint(it!!) }
+                _state.update { it.copy(status = RunStatus.DONE, rows = rows, done = total, controlledRun = st.controlled, elapsedMs = SystemClock.elapsedRealtime() - t0,
+                    comparison = comparison, originals = strategies, fingerprint = fp) }
             } catch (e: RuntimeException) {
                 _state.update { it.copy(status = RunStatus.ERROR, error = e.message) }
             }

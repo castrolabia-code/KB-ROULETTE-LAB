@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -47,12 +48,16 @@ fun LibraryScreen(
     onNew: () -> Unit,
     onImport: () -> Unit,
     onExportAll: () -> Unit,
+    favorites: Set<String> = emptySet(),
+    onToggleFavorite: (String) -> Unit = {},
 ) {
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
-    fun matches(s: StrategyDefinition) = (filter == null || s.category.name == filter) &&
+    var onlyFavorites by rememberSaveable { mutableStateOf(false) }
+    fun matches(s: StrategyDefinition) = (filter == null || s.category.name == filter) && (!onlyFavorites || s.id in favorites) &&
         (query.isBlank() || s.name.contains(query, ignoreCase = true) || s.description.contains(query, ignoreCase = true))
     val sections = listOf(
+        R.string.favorites to (library + user).filter { it.id in favorites && !onlyFavorites },
         R.string.library_user to user,
         R.string.library_distributions to library.filter { it.category == LibraryCategory.CHIP_DISTRIBUTION },
         R.string.library_sectors to library.filter { it.category == LibraryCategory.SECTOR_BET },
@@ -83,30 +88,34 @@ fun LibraryScreen(
                     Text(stringResource(R.string.library_equivalence), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                     OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.library_search)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(onlyFavorites, { onlyFavorites = !onlyFavorites }, label = { Text("★ " + stringResource(R.string.favorites)) })
                         FilterChip(filter == null, { filter = null }, label = { Text(stringResource(R.string.library_all)) })
                         for (c in LibraryCategory.entries) {
                             if ((library + user).none { it.category == c }) continue
                             FilterChip(filter == c.name, { filter = if (filter == c.name) null else c.name }, label = { Text(c.displayName) })
                         }
                     }
-                    Text(stringResource(R.string.library_count, sections.sumOf { it.second.size }), style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.library_count, sections.filter { it.first != R.string.favorites }.sumOf { it.second.size }), style = MaterialTheme.typography.labelSmall)
                 }
             }
             for ((title, list) in sections) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                 }
-                items(list, key = { it.id }) { s -> StrategyListCard(s) { onOpen(s) } }
+                items(list, key = { "$title/" + it.id }) { s -> StrategyListCard(s, s.id in favorites, { onToggleFavorite(s.id) }) { onOpen(s) } }
             }
         }
     }
 }
 
 @Composable
-private fun StrategyListCard(s: StrategyDefinition, onClick: () -> Unit) {
+private fun StrategyListCard(s: StrategyDefinition, favorite: Boolean, onFavorite: () -> Unit, onClick: () -> Unit) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(s.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(s.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                TextButton(onClick = onFavorite) { Text(if (favorite) "★" else "☆", style = MaterialTheme.typography.titleMedium) }
+            }
             Text("${s.category.displayName} · ${s.verification.displayName}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
             Text(s.description, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(

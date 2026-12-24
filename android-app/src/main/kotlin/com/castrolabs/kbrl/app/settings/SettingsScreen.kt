@@ -31,6 +31,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.castrolabs.kbrl.app.R
+import com.castrolabs.kbrl.app.export.CreateTypedDocument
+import com.castrolabs.kbrl.app.export.Exports
+import com.castrolabs.kbrl.app.history.formatBytes
+import com.castrolabs.kbrl.app.readNBytesCompat
+import com.castrolabs.kbrl.app.ui.Format
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
 import com.castrolabs.kbrl.math.CurrencySpec
 import com.castrolabs.kbrl.math.Money
 import com.castrolabs.kbrl.roulette.RouletteRules
@@ -38,7 +50,7 @@ import com.castrolabs.kbrl.simulation.EngineVersion
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(settings: AppSettings, versionName: String, onChange: ((AppSettings) -> AppSettings) -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(settings: AppSettings, versionName: String, onChange: ((AppSettings) -> AppSettings) -> Unit, onBack: () -> Unit, storage: SettingsStorage? = null) {
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(stringResource(R.string.module_settings)) },
@@ -87,6 +99,7 @@ fun SettingsScreen(settings: AppSettings, versionName: String, onChange: ((AppSe
             }
             Text(stringResource(R.string.currency_note), style = MaterialTheme.typography.bodySmall)
             CustomCurrencyEditor { c -> onChange { it.copy(currency = c) } }
+            if (storage != null) { HorizontalDivider(); StorageSection(storage) }
             HorizontalDivider()
             Text(stringResource(R.string.about), style = MaterialTheme.typography.titleSmall)
             Text(stringResource(R.string.about_text, versionName, EngineVersion.CURRENT, EngineVersion.RNG), style = MaterialTheme.typography.bodySmall)
@@ -126,4 +139,51 @@ private fun CustomCurrencyEditor(onApply: (CurrencySpec) -> Unit) {
             )
         }.onSuccess { error = null; onApply(it) }.onFailure { error = it.message ?: "Error" }
     }) { Text(stringResource(R.string.currency_apply)) }
+}
+
+/** Almacenamiento local y copia de seguridad (sección 22). */
+class SettingsStorage(
+    val usageBytes: Long,
+    val experiments: Long,
+    val backup: (Uri) -> Unit,
+    val restore: (String) -> Unit,
+    val clearHistory: () -> Unit,
+    val refresh: () -> Unit,
+)
+
+/** Tamaño máximo de una copia de seguridad que se puede restaurar. */
+private const val MAX_BACKUP_BYTES = 120_000_000
+
+@Composable
+private fun StorageSection(st: SettingsStorage) {
+    val context = LocalContext.current
+    var confirmClear by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { st.refresh() }
+    val saver = rememberLauncherForActivityResult(CreateTypedDocument()) { uri -> if (uri != null) st.backup(uri) }
+    val opener = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val text = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    val bytes = input.readNBytesCompat(MAX_BACKUP_BYTES + 1)
+                    if (bytes.size > MAX_BACKUP_BYTES) null else String(bytes, Charsets.UTF_8)
+                }
+            }.getOrNull()
+            if (text == null) Toast.makeText(context, "Archivo ilegible o demasiado grande", Toast.LENGTH_LONG).show() else st.restore(text)
+        }
+    }
+    Text(stringResource(R.string.settings_storage), style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.settings_storage_usage, formatBytes(st.usageBytes), Format.integer(st.experiments)), style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(R.string.settings_backup_desc), style = MaterialTheme.typography.bodySmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { saver.launch("kbrl-copia-${Exports.stamp()}.json" to Exports.JSON) }) { Text(stringResource(R.string.settings_backup)) }
+        OutlinedButton(onClick = { opener.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }) { Text(stringResource(R.string.settings_restore)) }
+        OutlinedButton(onClick = { confirmClear = true }, enabled = st.experiments > 0) { Text(stringResource(R.string.settings_clear_history)) }
+    }
+    if (confirmClear) AlertDialog(
+        onDismissRequest = { confirmClear = false },
+        title = { Text(stringResource(R.string.settings_clear_history)) },
+        text = { Text(stringResource(R.string.settings_clear_confirm, Format.integer(st.experiments))) },
+        confirmButton = { TextButton(onClick = { confirmClear = false; st.clearHistory() }) { Text(stringResource(R.string.delete)) } },
+        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.cancel)) } },
+    )
 }

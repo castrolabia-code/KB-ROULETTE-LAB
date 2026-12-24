@@ -114,6 +114,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             .onFailure { e -> _state.update { it.copy(message = e.message) } }
     }
 
+    fun reloadSaved() { _saved.value = store.all() }
+
     fun deleteSaved(name: String) {
         store.delete(name)
         _saved.value = store.all()

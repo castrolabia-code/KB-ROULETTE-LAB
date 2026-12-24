@@ -20,8 +20,11 @@ public object Json {
     public const val MAX_LENGTH: Int = 2_000_000
     public const val MAX_DEPTH: Int = 32
 
-    public fun parse(text: String): JsonValue {
-        if (text.length > MAX_LENGTH) throw JsonException("Archivo demasiado grande", 0)
+    public fun parse(text: String): JsonValue = parse(text, MAX_LENGTH)
+
+    /** Igual que [parse] con un límite de tamaño propio (copias de seguridad y experimentos). */
+    public fun parse(text: String, maxLength: Int): JsonValue {
+        if (text.length > maxLength) throw JsonException("Archivo demasiado grande", 0)
         val p = Parser(text)
         p.ws()
         val v = p.value(0)

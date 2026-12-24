@@ -38,6 +38,7 @@ import com.castrolabs.kbrl.app.simulator.RunStatus
 import com.castrolabs.kbrl.app.simulator.SimulatorViewModel
 import com.castrolabs.kbrl.app.strategies.Choice
 import com.castrolabs.kbrl.math.CurrencySpec
+import com.castrolabs.kbrl.app.history.SessionActions
 import com.castrolabs.kbrl.roulette.RouletteRules
 import com.castrolabs.kbrl.simulation.Seeds
 import com.castrolabs.kbrl.simulation.StatLevel
@@ -131,5 +132,6 @@ private fun DetailTab(vm: SimulatorViewModel, rules: RouletteRules, strategies: 
     if (a != null && rep != null) {
         Text("${a.strategy.name} · ${a.rules.displayName}", style = MaterialTheme.typography.titleSmall)
         SessionResultsView(a, rep, level, currency)
+        SessionActions(st, level == StatLevel.ADVANCED)
     }
 }

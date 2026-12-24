@@ -6,7 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.castrolabs.kbrl.app.simulator.RunStatus
 import com.castrolabs.kbrl.app.simulator.remainingMs
-import com.castrolabs.kbrl.io.SpinSequenceParser
+import com.castrolabs.kbrl.io.SpinFileImporter
 import com.castrolabs.kbrl.math.Money
 import com.castrolabs.kbrl.roulette.Pocket
 import com.castrolabs.kbrl.roulette.RouletteRules
@@ -78,6 +78,8 @@ data class LabState(
     val bundle: AnalysisBundle? = null,
     val analyzing: Boolean = false,
     val message: String? = null,
+    /** Registro de la última importación (errores con línea y columna, avisos). */
+    val importLog: String? = null,
     // Sesgos
     val biasFraction: Double = 0.5,
     val biasCandidates: Int = 3,
@@ -131,7 +133,7 @@ class LabViewModel(app: Application) : AndroidViewModel(app) {
 
     init { reload() }
 
-    private fun reload() {
+    fun reload() {
         viewModelScope.launch {
             val (d, p) = withContext(Dispatchers.IO) { store.datasets() to store.profiles() }
             _state.update { it.copy(datasets = d, profiles = p) }
@@ -151,18 +153,46 @@ class LabViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Datos ----------
 
-    /** Importa texto (TXT/CSV): solo 0, 00 y 1..36; los errores se informan con línea y columna. */
-    fun importText(name: String, text: String, wheel: WheelKind, origin: DataOrigin) {
+    /**
+     * Importa TXT, CSV o JSON (sección 21): números, secuencias, fechas e identificadores de rueda; distingue 0 y 00.
+     * Los valores no válidos se rechazan y quedan en el registro de errores guardado con el conjunto.
+     */
+    fun importText(name: String, text: String, wheel: WheelKind, origin: DataOrigin, fileName: String? = null) {
         viewModelScope.launch {
-            val result = withContext(Dispatchers.Default) { SpinSequenceParser.parse(text, wheel) }
-            if (result.pockets.isEmpty()) {
-                _state.update { it.copy(message = "No se encontraron tiradas válidas" + issuesText(result.issues.size, result.issues.firstOrNull()?.let { i -> "línea ${i.line}, columna ${i.column}: «${i.token}» — ${i.message}" })) }
+            val result = withContext(Dispatchers.Default) {
+                runCatching { SpinFileImporter.import(text, wheel, SpinFileImporter.detect(fileName, text)) }
+            }
+            val imp = result.getOrElse { e -> _state.update { it.copy(message = "No se pudo importar: ${e.message}") }; return@launch }
+            val log = imp.log()
+            if (imp.records.isEmpty()) {
+                _state.update { it.copy(message = "No se encontraron tiradas válidas", importLog = log) }
                 return@launch
             }
-            val d = SpinDataset("ds-${System.currentTimeMillis()}", name.ifBlank { "Datos ${_state.value.datasets.size + 1}" }, wheel, origin, result.pockets,
-                if (result.issues.isEmpty()) "" else "${result.issues.size} valores rechazados al importar")
-            save(d, "Importadas ${result.pockets.size} tiradas" + issuesText(result.issues.size, result.issues.firstOrNull()?.let { i -> "línea ${i.line}, columna ${i.column}: «${i.token}» — ${i.message}" }))
+            val finalName = name.ifBlank { imp.declaredName ?: "Datos ${_state.value.datasets.size + 1}" }
+            val sets = try {
+                imp.toDatasets("ds-${System.currentTimeMillis()}", finalName, imp.declaredWheel ?: wheel, imp.declaredOrigin ?: origin)
+            } catch (e: IllegalArgumentException) {
+                _state.update { it.copy(message = "No se pudo importar: ${e.message}", importLog = log) }; return@launch
+            }
+            try {
+                withContext(Dispatchers.IO) { sets.forEach { store.saveDataset(it, log) } }
+            } catch (e: RuntimeException) {
+                _state.update { it.copy(message = "No se pudo guardar: ${e.message}") }; return@launch
+            }
+            val list = withContext(Dispatchers.IO) { store.datasets() }
+            val msg = "Importadas ${imp.records.size} tiradas (${imp.format.displayName})" +
+                (if (sets.size > 1) " en ${sets.size} conjuntos, uno por rueda" else "") +
+                (if (imp.rejected > 0) "; ${imp.rejected} valores rechazados (ver registro)" else "")
+            _state.update { it.copy(datasets = list, message = msg, importLog = log) }
+            select(sets.first().id)
         }
+    }
+
+    fun clearImportLog() = _state.update { it.copy(importLog = null) }
+
+    /** Conjunto completo para exportarlo (CSV o JSON reimportable). */
+    suspend fun loadForExport(id: String): SpinDataset? = withContext(Dispatchers.IO) {
+        _state.value.datasets.firstOrNull { it.id == id }?.let { store.loadDataset(it) }
     }
 
     private fun issuesText(n: Int, first: String?) = if (n == 0) "" else ". $n valores rechazados (primero: $first)"

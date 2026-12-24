@@ -39,7 +39,7 @@ val MODULES = listOf(
     ModuleEntry(Screen.STATISTICS, R.string.module_statistics, R.string.module_statistics_desc, "∑", null),
     ModuleEntry(Screen.COMPARATOR, R.string.module_comparator, R.string.module_comparator_desc, "⇄", null),
     ModuleEntry(Screen.LAB, R.string.module_lab, R.string.module_lab_desc, "χ²", null),
-    ModuleEntry(Screen.HISTORY, R.string.module_history, R.string.module_history_desc, "⟲", 7),
+    ModuleEntry(Screen.HISTORY, R.string.module_history, R.string.module_history_desc, "⟲", null),
     ModuleEntry(Screen.SETTINGS, R.string.module_settings, R.string.module_settings_desc, "⚙", null),
 )
 

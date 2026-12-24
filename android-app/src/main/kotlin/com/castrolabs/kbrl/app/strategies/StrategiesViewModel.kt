@@ -44,16 +44,26 @@ data class StrategiesUiState(
     val trial: TrialState = TrialState(seed = 20261220L),
     val draft: StrategyDefinition? = null,
     val message: String? = null,
+    /** Identificadores de las estrategias marcadas como favoritas (sección 22). */
+    val favorites: Set<String> = emptySet(),
 )
 
 class StrategiesViewModel(app: Application) : AndroidViewModel(app) {
     private val store = StrategyStore(app)
-    private val _state = MutableStateFlow(StrategiesUiState(user = store.all()))
+    private val favoritesStore = FavoritesStore(app)
+    private val _state = MutableStateFlow(StrategiesUiState(user = store.all(), favorites = favoritesStore.all()))
     val state: StateFlow<StrategiesUiState> = _state.asStateFlow()
     private var cardJob: Job? = null
     private var trialJob: Job? = null
 
     val library: List<StrategyDefinition> get() = StrategyLibrary.ALL
+
+    fun reload() = _state.update { it.copy(user = store.all(), favorites = favoritesStore.all()) }
+
+    fun toggleFavorite(id: String) {
+        favoritesStore.set(id, id !in _state.value.favorites)
+        _state.update { it.copy(favorites = favoritesStore.all()) }
+    }
 
     fun isUser(s: StrategyDefinition) = _state.value.user.any { it.id == s.id }
 

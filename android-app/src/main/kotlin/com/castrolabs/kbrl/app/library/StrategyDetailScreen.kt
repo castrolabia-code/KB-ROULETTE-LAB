@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -62,12 +63,17 @@ fun StrategyDetailScreen(
     onSeed: (Long) -> Unit,
     onRunTrial: () -> Unit,
     onSimulate: () -> Unit = {},
+    onToggleFavorite: () -> Unit = {},
 ) {
     val s = state.selected ?: return
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(s.name, maxLines = 1) },
             navigationIcon = { TextButton(onClick = onBack) { Text("‹ " + stringResource(R.string.back)) } },
+            actions = {
+                val fav = s.id in state.favorites
+                TextButton(onClick = onToggleFavorite, modifier = Modifier.testTag("favorite")) { Text(if (fav) "★ " + stringResource(R.string.favorite_remove) else "☆ " + stringResource(R.string.favorite_add)) }
+            },
         )
     }) { padding ->
         Column(

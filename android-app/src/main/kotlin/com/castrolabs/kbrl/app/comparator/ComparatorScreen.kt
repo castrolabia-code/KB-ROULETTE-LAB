@@ -40,6 +40,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.castrolabs.kbrl.app.R
+import com.castrolabs.kbrl.app.export.ChartSpec
+import com.castrolabs.kbrl.app.history.ComparisonActions
 import com.castrolabs.kbrl.app.charts.BarItem
 import com.castrolabs.kbrl.app.charts.BarsChart
 import com.castrolabs.kbrl.app.library.Section
@@ -205,6 +207,12 @@ private fun Results(vm: ComparatorViewModel, st: ComparatorState, currency: Curr
         }
     }
     Text(stringResource(R.string.cmp_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+    val sortLabel = labels[st.sortId] ?: st.sortId
+    val chart = remember(rows, st.sortId) {
+        val pts = rows.mapNotNull { r -> r.report[st.sortId]?.value?.sortKey?.let { r.strategy.name to it } }
+        if (pts.isEmpty()) null else ChartSpec.Bars(sortLabel, pts.map { it.first }, pts.map { it.second })
+    }
+    ComparisonActions(st, advanced, chart)
 }
 
 @Composable

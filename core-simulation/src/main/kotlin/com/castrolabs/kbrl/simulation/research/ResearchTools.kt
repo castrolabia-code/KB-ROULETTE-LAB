@@ -395,9 +395,14 @@ public data class SpinDataset(
     val origin: DataOrigin,
     val pockets: List<Pocket>,
     val notes: String = "",
+    /** Fecha de cada tirada en segundos desde 1970 (hora local sin zona), o null si el conjunto no tiene fechas. */
+    val dates: LongArray? = null,
+    /** Identificador opcional de la rueda física (mesa) de la que proceden los datos. */
+    val wheelId: String = "",
 ) {
     public fun validate(): List<String> = buildList {
         if (id.isBlank()) add("Identificador vacío")
+        if (dates != null && dates.size != pockets.size) add("Hay fechas que no corresponden a ninguna tirada")
         if (name.isBlank()) add("Nombre vacío")
         if (pockets.isEmpty()) add("No hay tiradas")
         if (pockets.size > MAX_SPINS) add("Demasiadas tiradas (máximo $MAX_SPINS)")

@@ -1,88 +1,70 @@
 package com.castrolabs.kbrl.app.lab
 
 import android.content.Context
-import com.castrolabs.kbrl.io.Json
-import com.castrolabs.kbrl.io.JsonValue
-import com.castrolabs.kbrl.io.SpinSequenceParser
+import com.castrolabs.kbrl.app.data.KbrlDatabase
+import com.castrolabs.kbrl.app.data.Profiles
+import com.castrolabs.kbrl.app.data.SpinFiles
+import com.castrolabs.kbrl.app.data.mapRows
+import com.castrolabs.kbrl.roulette.Pocket
 import com.castrolabs.kbrl.roulette.WheelKind
 import com.castrolabs.kbrl.simulation.research.DataOrigin
 import com.castrolabs.kbrl.simulation.research.SpinDataset
 import com.castrolabs.kbrl.simulation.research.WheelProfile
-import java.io.File
 
-data class DatasetInfo(val id: String, val name: String, val wheel: WheelKind, val origin: DataOrigin, val notes: String, val size: Int)
+data class DatasetInfo(
+    val id: String,
+    val name: String,
+    val wheel: WheelKind,
+    val origin: DataOrigin,
+    val notes: String,
+    val size: Int,
+    val wheelId: String = "",
+    val firstDate: Long? = null,
+    val lastDate: Long? = null,
+    val importLog: String = "",
+)
 
-/**
- * Conjuntos de tiradas y perfiles de rueda en el almacenamiento privado de la app (provisional hasta Room, Fase 7).
- * Cada conjunto: metadatos JSON + secuencia de texto (una casilla por línea, conserva 0 y 00).
- */
+/** Conjuntos de tiradas (metadatos en SQLite, tiradas en binario compacto) y perfiles de rueda. */
 class LabStore(context: Context) {
-    private val datasets = File(context.filesDir, "datasets").apply { mkdirs() }
-    private val profiles = File(context.filesDir, "wheel-profiles").apply { mkdirs() }
+    private val ctx = context.applicationContext
+    private val db = KbrlDatabase.get(context)
 
-    private fun safe(id: String) = id.replace(Regex("[^A-Za-z0-9_-]"), "_")
-
-    private fun writeAtomically(target: File, text: String) {
-        val tmp = File(target.parentFile, "tmp-${System.nanoTime()}")
-        tmp.writeText(text)
-        if (!tmp.renameTo(target)) { target.writeText(text); tmp.delete() }
-    }
-
-    private fun str(o: Map<String, JsonValue>, k: String) = (o[k] as? JsonValue.Str)?.value
-    private fun num(o: Map<String, JsonValue>, k: String) = (o[k] as? JsonValue.Num)?.text?.toLongOrNull()
-
-    fun datasets(): List<DatasetInfo> = datasets.listFiles { f -> f.extension == "json" }.orEmpty().mapNotNull { f ->
+    fun datasets(): List<DatasetInfo> = db.readableDatabase.rawQuery(
+        "SELECT id, name, wheel, origin, notes, size, wheel_id, first_date, last_date, import_log FROM datasets ORDER BY name COLLATE NOCASE", null,
+    ).mapRows { c ->
         runCatching {
-            val o = (Json.parse(f.readText()) as JsonValue.Obj).fields
-            require(str(o, "format") == "kbrl-dataset")
-            DatasetInfo(str(o, "id")!!, str(o, "name")!!, WheelKind.valueOf(str(o, "wheel")!!), DataOrigin.valueOf(str(o, "origin")!!), str(o, "notes").orEmpty(), num(o, "size")!!.toInt())
+            DatasetInfo(c.getString(0), c.getString(1), WheelKind.valueOf(c.getString(2)), DataOrigin.valueOf(c.getString(3)), c.getString(4), c.getInt(5),
+                c.getString(6), if (c.isNull(7)) null else c.getLong(7), if (c.isNull(8)) null else c.getLong(8), c.getString(9))
         }.getOrNull()
-    }.sortedBy { it.name.lowercase() }
+    }.filterNotNull()
 
     fun loadDataset(info: DatasetInfo): SpinDataset? = runCatching {
-        val parsed = SpinSequenceParser.parse(File(datasets, safe(info.id) + ".txt").readText(), info.wheel)
-        require(parsed.isClean)
-        SpinDataset(info.id, info.name, info.wheel, info.origin, parsed.pockets, info.notes)
+        val bytes = SpinFiles.readPockets(ctx, info.id) ?: return null
+        val pockets = List(bytes.size) { Pocket(bytes[it].toInt()) }
+        SpinDataset(info.id, info.name, info.wheel, info.origin, pockets, info.notes, SpinFiles.readDates(ctx, info.id, bytes.size), info.wheelId)
+            .takeIf { it.validate().isEmpty() }
     }.getOrNull()
 
-    fun saveDataset(d: SpinDataset) {
+    fun saveDataset(d: SpinDataset, importLog: String = "") {
         val errors = d.validate()
         require(errors.isEmpty()) { errors.joinToString("; ") }
-        writeAtomically(File(datasets, safe(d.id) + ".txt"), SpinSequenceParser.format(d.pockets))
-        val meta = JsonValue.Obj(linkedMapOf(
-            "format" to JsonValue.Str("kbrl-dataset"), "version" to JsonValue.Num("1"),
-            "id" to JsonValue.Str(d.id), "name" to JsonValue.Str(d.name), "wheel" to JsonValue.Str(d.wheel.name),
-            "origin" to JsonValue.Str(d.origin.name), "notes" to JsonValue.Str(d.notes), "size" to JsonValue.Num(d.pockets.size.toString()),
-        ))
-        writeAtomically(File(datasets, safe(d.id) + ".json"), Json.write(meta))
+        SpinFiles.write(ctx, d)
+        db.insertDataset(db.writableDatabase, d, importLog)
     }
 
     fun deleteDataset(id: String) {
-        File(datasets, safe(id) + ".json").delete()
-        File(datasets, safe(id) + ".txt").delete()
+        db.writableDatabase.delete("datasets", "id = ?", arrayOf(id))
+        SpinFiles.delete(ctx, id)
     }
 
-    fun profiles(): List<WheelProfile> = profiles.listFiles { f -> f.extension == "json" }.orEmpty().mapNotNull { f ->
-        runCatching {
-            val o = (Json.parse(f.readText()) as JsonValue.Obj).fields
-            require(str(o, "format") == "kbrl-wheel-profile")
-            val w = (o["weights"] as JsonValue.Arr).items.map { (it as JsonValue.Num).text.toLong() }
-            WheelProfile(str(o, "id")!!, str(o, "name")!!, WheelKind.valueOf(str(o, "wheel")!!), w, DataOrigin.valueOf(str(o, "origin")!!),
-                str(o, "notes").orEmpty(), num(o, "sourceSpins") ?: 0).takeIf { it.validate().isEmpty() }
-        }.getOrNull()
-    }.sortedBy { it.name.lowercase() }
+    fun profiles(): List<WheelProfile> = db.readableDatabase.rawQuery("SELECT json FROM profiles ORDER BY name COLLATE NOCASE", null)
+        .mapRows { Profiles.parse(it.getString(0)) }.filterNotNull()
 
     fun saveProfile(p: WheelProfile) {
         val errors = p.validate()
         require(errors.isEmpty()) { errors.joinToString("; ") }
-        val v = JsonValue.Obj(linkedMapOf(
-            "format" to JsonValue.Str("kbrl-wheel-profile"), "version" to JsonValue.Num("1"),
-            "id" to JsonValue.Str(p.id), "name" to JsonValue.Str(p.name), "wheel" to JsonValue.Str(p.wheel.name),
-            "origin" to JsonValue.Str(p.origin.name), "notes" to JsonValue.Str(p.notes), "sourceSpins" to JsonValue.Num(p.sourceSpins.toString()),
-            "weights" to JsonValue.Arr(p.weights.map { JsonValue.Num(it.toString()) }),
-        ))
-        writeAtomically(File(profiles, safe(p.id) + ".json"), Json.write(v))
+        db.writableDatabase.replaceOrThrow("profiles", null, Profiles.values(p))
     }
 
-    fun deleteProfile(id: String) { File(profiles, safe(id) + ".json").delete() }
+    fun deleteProfile(id: String) { db.writableDatabase.delete("profiles", "id = ?", arrayOf(id)) }
 }

@@ -78,6 +78,8 @@ import com.castrolabs.kbrl.simulation.NextStep
 import com.castrolabs.kbrl.simulation.Seeds
 import com.castrolabs.kbrl.simulation.Xoshiro256StarStar
 import com.castrolabs.kbrl.strategies.StrategyCards
+import com.castrolabs.kbrl.app.history.MassActions
+import com.castrolabs.kbrl.app.history.SpinsActions
 import com.castrolabs.kbrl.strategies.StrategyDefinition
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -290,6 +292,7 @@ private fun MassTab(vm: SimulatorViewModel, rules: RouletteRules, strategies: Li
         StatsModeSelector(level == StatLevel.ADVANCED, onStatsMode)
         MassResultsView(result, level, currency)
         Text(stringResource(R.string.sim_repro, st.seed, EngineVersion.CURRENT, Xoshiro256StarStar.ALGORITHM_ID), style = MaterialTheme.typography.labelSmall)
+        MassActions(st, level == StatLevel.ADVANCED)
     }
 }
 
@@ -316,6 +319,7 @@ private fun FrequencyTab(vm: SimulatorViewModel, rules: RouletteRules, layout: B
     StatsModeSelector(level == StatLevel.ADVANCED, onStatsMode)
     FrequencySummary(r, currency, level)
     FrequencyResultsView(st.rules, r, level, currency)
+    SpinsActions(st, level == StatLevel.ADVANCED)
 }
 
 @Composable
