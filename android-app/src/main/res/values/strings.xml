@@ -346,7 +346,7 @@
     <string name="lab_data_intro">Los datos históricos y los simulados se guardan por separado y se identifican en cada análisis.</string>
     <string name="lab_datasets">Conjuntos guardados</string>
     <string name="lab_no_datasets">Todavía no hay conjuntos. Importe tiradas o genere una simulación.</string>
-    <string name="lab_import">Importar tiradas (TXT o CSV)</string>
+    <string name="lab_import">Importar tiradas (TXT, CSV o JSON)</string>
     <string name="lab_wheel">Cilindro</string>
     <string name="lab_origin">Procedencia</string>
     <string name="lab_name">Nombre del conjunto</string>
